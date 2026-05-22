@@ -3,6 +3,7 @@
 
 use rusqlite::{params, Connection, Result as SqliteResult};
 
+use crate::db::crypto;
 use crate::models::*;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -95,12 +96,15 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
     // อ่านไฟล์ default_config.json ที่ถูกฝังไว้ตอน Compile (ใช้ include_str! เพื่อให้ข้อมูลติดไปกับแอป .exe ไม่ต้องพึ่งไฟล์ภายนอก)
     let default_config_str = include_str!("../../default_config.json");
     if let Ok(config) = serde_json::from_str::<serde_json::Value>(default_config_str) {
-        
-        let count: i64 = conn.query_row("SELECT COUNT(*) FROM payout_options", [], |row| row.get(0))?;
+        let count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM payout_options", [], |row| row.get(0))?;
         if count == 0 {
             if let Some(arr) = config.get("payout_options").and_then(|v| v.as_array()) {
                 for item in arr {
-                    if let (Some(amount), Some(label)) = (item.get("amount").and_then(|v| v.as_f64()), item.get("label").and_then(|v| v.as_str())) {
+                    if let (Some(amount), Some(label)) = (
+                        item.get("amount").and_then(|v| v.as_f64()),
+                        item.get("label").and_then(|v| v.as_str()),
+                    ) {
                         let _ = conn.execute(
                             "INSERT INTO payout_options (amount, label) VALUES (?1, ?2)",
                             params![amount, label],
@@ -110,7 +114,10 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
             }
         }
 
-        let pt_count: i64 = conn.query_row("SELECT COUNT(*) FROM configured_pttypes", [], |row| row.get(0))?;
+        let pt_count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM configured_pttypes", [], |row| {
+                row.get(0)
+            })?;
         if pt_count == 0 {
             if let Some(arr) = config.get("pttypes").and_then(|v| v.as_array()) {
                 for item in arr {
@@ -130,7 +137,10 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
             }
         }
 
-        let pr_count: i64 = conn.query_row("SELECT COUNT(*) FROM configured_procedures", [], |row| row.get(0))?;
+        let pr_count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM configured_procedures", [], |row| {
+                row.get(0)
+            })?;
         if pr_count == 0 {
             if let Some(arr) = config.get("procedures").and_then(|v| v.as_array()) {
                 for item in arr {
@@ -148,7 +158,9 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
             }
         }
 
-        let dr_count: i64 = conn.query_row("SELECT COUNT(*) FROM configured_drugs", [], |row| row.get(0))?;
+        let dr_count: i64 = conn.query_row("SELECT COUNT(*) FROM configured_drugs", [], |row| {
+            row.get(0)
+        })?;
         if dr_count == 0 {
             if let Some(arr) = config.get("drugs").and_then(|v| v.as_array()) {
                 for item in arr {
@@ -166,7 +178,10 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
             }
         }
 
-        let pv_count: i64 = conn.query_row("SELECT COUNT(*) FROM configured_providers", [], |row| row.get(0))?;
+        let pv_count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM configured_providers", [], |row| {
+                row.get(0)
+            })?;
         if pv_count == 0 {
             if let Some(arr) = config.get("providers").and_then(|v| v.as_array()) {
                 for item in arr {
@@ -185,10 +200,17 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
         }
     } else {
         // Fallback ถ้า parse json ไม่ผ่าน (ซึ่งไม่ควรเกิดขึ้น)
-        let count: i64 = conn.query_row("SELECT COUNT(*) FROM payout_options", [], |row| row.get(0))?;
+        let count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM payout_options", [], |row| row.get(0))?;
         if count == 0 {
-            conn.execute("INSERT INTO payout_options (amount, label) VALUES (?1, ?2)", params![125.0f64, "ค่าตอบแทน 125 บาท"])?;
-            conn.execute("INSERT INTO payout_options (amount, label) VALUES (?1, ?2)", params![20.0f64, "ค่าตอบแทน 20 บาท"])?;
+            conn.execute(
+                "INSERT INTO payout_options (amount, label) VALUES (?1, ?2)",
+                params![125.0f64, "ค่าตอบแทน 125 บาท"],
+            )?;
+            conn.execute(
+                "INSERT INTO payout_options (amount, label) VALUES (?1, ?2)",
+                params![20.0f64, "ค่าตอบแทน 20 บาท"],
+            )?;
         }
     }
 
@@ -198,7 +220,7 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
     })?;
     if conn_count == 0 {
         conn.execute(
-            "INSERT INTO hosxp_connection (id, host, port, database_name, username, password) VALUES (1, '', 3306, '', '', '')",
+            "INSERT INTO hosxp_connection (id, host, port, database_name, username, password) VALUES (1, '', '', '', '', '')",
             [],
         )?;
     }
@@ -211,6 +233,17 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 pub fn save_hosxp_settings(conn: &Connection, settings: &HosxpSettings) -> SqliteResult<()> {
+    let encrypted_host = crypto::encrypt_setting(&settings.host)
+        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
+    let encrypted_port = crypto::encrypt_setting(&settings.port.to_string())
+        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
+    let encrypted_database_name = crypto::encrypt_setting(&settings.database_name)
+        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
+    let encrypted_username = crypto::encrypt_setting(&settings.username)
+        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
+    let encrypted_password = crypto::encrypt_setting(&settings.password)
+        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
+
     conn.execute(
         "INSERT INTO hosxp_connection (id, host, port, database_name, username, password)
          VALUES (1, ?1, ?2, ?3, ?4, ?5)
@@ -221,11 +254,11 @@ pub fn save_hosxp_settings(conn: &Connection, settings: &HosxpSettings) -> Sqlit
             username      = excluded.username,
             password      = excluded.password",
         params![
-            settings.host,
-            settings.port as i64,
-            settings.database_name,
-            settings.username,
-            settings.password,
+            encrypted_host,
+            encrypted_port,
+            encrypted_database_name,
+            encrypted_username,
+            encrypted_password,
         ],
     )?;
     Ok(())
@@ -236,12 +269,52 @@ pub fn get_hosxp_settings(conn: &Connection) -> SqliteResult<HosxpSettings> {
         "SELECT host, port, database_name, username, password FROM hosxp_connection WHERE id = 1",
         [],
         |row| {
+            let host = row.get::<_, String>(0).unwrap_or_default();
+            let port = row
+                .get::<_, String>(1)
+                .unwrap_or_else(|_| "3306".to_string());
+            let database_name = row.get::<_, String>(2).unwrap_or_default();
+            let username = row.get::<_, String>(3).unwrap_or_default();
+            let password = row.get::<_, String>(4).unwrap_or_default();
+
+            let decrypted_port = crypto::decrypt_setting(&port).map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    1,
+                    rusqlite::types::Type::Text,
+                    Box::new(std::io::Error::other(e)),
+                )
+            })?;
+
             Ok(HosxpSettings {
-                host: row.get::<_, String>(0).unwrap_or_default(),
-                port: row.get::<_, i64>(1).unwrap_or(3306) as u16,
-                database_name: row.get::<_, String>(2).unwrap_or_default(),
-                username: row.get::<_, String>(3).unwrap_or_default(),
-                password: row.get::<_, String>(4).unwrap_or_default(),
+                host: crypto::decrypt_setting(&host).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        0,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::other(e)),
+                    )
+                })?,
+                port: decrypted_port.parse::<u16>().unwrap_or(3306),
+                database_name: crypto::decrypt_setting(&database_name).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        2,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::other(e)),
+                    )
+                })?,
+                username: crypto::decrypt_setting(&username).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        3,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::other(e)),
+                    )
+                })?,
+                password: crypto::decrypt_setting(&password).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        4,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::other(e)),
+                    )
+                })?,
             })
         },
     );
@@ -582,6 +655,18 @@ mod tests {
         conn
     }
 
+    fn setup_without_seeded_config() -> Connection {
+        let conn = setup();
+        conn.execute("DELETE FROM configured_pttypes", []).unwrap();
+        conn.execute("DELETE FROM configured_procedures", [])
+            .unwrap();
+        conn.execute("DELETE FROM configured_drugs", []).unwrap();
+        conn.execute("DELETE FROM configured_providers", [])
+            .unwrap();
+        conn.execute("DELETE FROM payout_options", []).unwrap();
+        conn
+    }
+
     /// Helper: build an `UpsertPendingInput` with sensible defaults.
     fn make_pending(visit_date: &str, vn: &str) -> UpsertPendingInput {
         UpsertPendingInput {
@@ -691,7 +776,7 @@ mod tests {
 
     #[test]
     fn test_save_and_get_pttypes() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_pttype(&conn, "T1", "สิทธิ UCS", "P01", "H01", "UCS").unwrap();
         save_pttype(&conn, "T2", "สิทธิ OFC", "P02", "H02", "OFC").unwrap();
@@ -711,7 +796,7 @@ mod tests {
 
     #[test]
     fn test_delete_pttype() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_pttype(&conn, "T1", "Name1", "P01", "H01", "S1").unwrap();
         let all = get_all_pttypes(&conn).unwrap();
@@ -726,7 +811,7 @@ mod tests {
 
     #[test]
     fn test_save_and_get_procedures() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_procedure(&conn, "IC001", "Acupuncture", "ACU").unwrap();
         save_procedure(&conn, "IC002", "Massage", "MAS").unwrap();
@@ -748,7 +833,7 @@ mod tests {
 
     #[test]
     fn test_delete_procedure() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_procedure(&conn, "IC001", "Acupuncture", "ACU").unwrap();
         let all = get_all_procedures(&conn).unwrap();
@@ -763,7 +848,7 @@ mod tests {
 
     #[test]
     fn test_save_and_get_drugs() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_drug(&conn, "D001", "Herbal Tea", "HT").unwrap();
         save_drug(&conn, "D002", "Ginger Extract", "GE").unwrap();
@@ -785,7 +870,7 @@ mod tests {
 
     #[test]
     fn test_delete_drug() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_drug(&conn, "D001", "Herbal Tea", "HT").unwrap();
         let all = get_all_drugs(&conn).unwrap();
@@ -800,7 +885,7 @@ mod tests {
 
     #[test]
     fn test_save_and_get_providers() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_provider(&conn, 101, "Dr. Alice", "Alice").unwrap();
         save_provider(&conn, 102, "Dr. Bob", "Bob").unwrap();
@@ -820,7 +905,7 @@ mod tests {
 
     #[test]
     fn test_delete_provider() {
-        let conn = setup();
+        let conn = setup_without_seeded_config();
 
         save_provider(&conn, 101, "Dr. Alice", "Alice").unwrap();
         let all = get_all_providers(&conn).unwrap();

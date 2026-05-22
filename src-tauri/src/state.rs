@@ -1,8 +1,8 @@
 // state.rs — Application state
 
-use std::sync::{Arc, Mutex};
 use mysql::Pool;
 use rusqlite::Connection;
+use std::sync::{Arc, Mutex};
 
 pub struct AppState {
     pub db: Mutex<Connection>,

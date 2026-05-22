@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use tauri::State;
 
+use crate::db::{hosxp, local};
 use crate::models::{ConnectionTestResult, HosxpSettings};
 use crate::state::AppState;
-use crate::db::{hosxp, local};
 
 /// โหลดค่าการเชื่อมต่อที่บันทึกไว้
 #[tauri::command]

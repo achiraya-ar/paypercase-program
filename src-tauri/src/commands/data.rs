@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use tauri::State;
 
+use crate::db::{hosxp, local};
 use crate::models::PatientRow;
 use crate::state::AppState;
-use crate::db::{hosxp, local};
 
 /// ดึงข้อมูลผู้ป่วยจาก HOSxP สำหรับวันที่กำหนด (READ-ONLY)
 #[tauri::command]
@@ -15,7 +15,9 @@ pub fn fetch_patient_data(
 ) -> Result<Vec<PatientRow>, String> {
     // อ่าน pool HOSxP
     let pool_guard = state.hosxp_pool.lock().map_err(|e| e.to_string())?;
-    let pool = pool_guard.as_ref().ok_or("ยังไม่ได้เชื่อมต่อ HOSxP\nกรุณาตั้งค่าการเชื่อมต่อในเมนู การเชื่อมต่อ")?;
+    let pool = pool_guard
+        .as_ref()
+        .ok_or("ยังไม่ได้เชื่อมต่อ HOSxP\nกรุณาตั้งค่าการเชื่อมต่อในเมนู การเชื่อมต่อ")?;
 
     // อ่าน config จาก SQLite
     let db = state.db.lock().map_err(|e| e.to_string())?;
