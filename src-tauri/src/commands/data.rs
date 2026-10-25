@@ -13,6 +13,8 @@ pub fn fetch_patient_data(
     date: String,
     state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<PatientRow>, String> {
+    state.require_session()?;
+
     // อ่าน pool HOSxP
     let pool_guard = state.hosxp_pool.lock().map_err(|e| e.to_string())?;
     let pool = pool_guard
@@ -71,6 +73,8 @@ pub fn get_locked_vns(
     date: String,
     state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<String>, String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     local::get_locked_vns(&db, &date).map_err(|e| e.to_string())
 }

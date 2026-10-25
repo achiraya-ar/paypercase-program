@@ -1,155 +1,133 @@
 <template>
-    <nav class="menu-bar">
-        <!-- App title -->
-        <span class="menu-bar__logo">
-            <svg
-                width="20"
-                height="20"
-                viewBox="0 0 64 64"
-                xmlns="http://www.w3.org/2000/svg"
-                style="
-                    display: inline-block;
-                    vertical-align: middle;
-                    margin-right: 6px;
-                "
+    <header class="top-bar">
+        <div class="top-bar__left">
+            <button
+                type="button"
+                class="top-bar__brand"
+                title="ตั้งค่าระบบ"
+                aria-label="เปิดการตั้งค่า PayPerCase"
+                @click="emit('open-settings')"
             >
-                <defs>
-                    <linearGradient
-                        id="mbMainGradient"
-                        x1="0%"
-                        y1="0%"
-                        x2="100%"
-                        y2="100%"
+                <img src="/app-icon.svg" alt="" />
+                <span class="top-bar__titles">
+                    <span class="top-bar__name">PayPerCase</span>
+                    <span class="top-bar__sub"
+                        >ระบบจัดการค่าตอบแทนพนักงานนวดแผนไทย</span
                     >
-                        <stop
-                            offset="0%"
-                            style="stop-color: #7986cb; stop-opacity: 1"
-                        />
-                        <stop
-                            offset="100%"
-                            style="stop-color: #3f51b5; stop-opacity: 1"
-                        />
-                    </linearGradient>
-                    <linearGradient
-                        id="mbCircleFaceGradient"
-                        x1="0%"
-                        y1="0%"
-                        x2="100%"
-                        y2="100%"
+                </span>
+            </button>
+
+            <span
+                class="top-bar__health"
+                :class="connected ? 'is-online' : 'is-offline'"
+                :title="statusText"
+                role="status"
+            >
+                <span class="top-bar__health-dot" aria-hidden="true" />
+                HOSxP
+            </span>
+        </div>
+
+        <nav class="top-bar__nav" aria-label="เมนูหลัก">
+            <!-- Menu: การเชื่อมต่อ -->
+            <div
+                class="menu-bar__item"
+                :class="{ active: openMenu === 'conn' }"
+                @click="toggleMenu('conn')"
+            >
+                การเชื่อมต่อ
+                <div v-if="openMenu === 'conn'" class="dropdown-menu">
+                    <div
+                        class="dropdown-menu__item"
+                        @click.stop="closeAndEmit('open-connection')"
                     >
-                        <stop
-                            offset="0%"
-                            style="stop-color: #ffe0b2; stop-opacity: 1"
-                        />
-                        <stop
-                            offset="100%"
-                            style="stop-color: #ffab91; stop-opacity: 1"
-                        />
-                    </linearGradient>
-                </defs>
-                <line
-                    x1="48"
-                    y1="16"
-                    x2="16"
-                    y2="48"
-                    stroke="url(#mbMainGradient)"
-                    stroke-width="7"
-                    stroke-linecap="round"
-                />
-                <circle
-                    cx="20"
-                    cy="20"
-                    r="10"
-                    fill="url(#mbCircleFaceGradient)"
-                />
-                <circle cx="20" cy="20" r="3" fill="white" fill-opacity="0.4" />
-                <circle
-                    cx="44"
-                    cy="44"
-                    r="10"
-                    fill="url(#mbCircleFaceGradient)"
-                />
-                <circle
-                    cx="44"
-                    cy="44"
-                    r="3"
-                    fill="white"
-                    fill-opacity="0.4"
-                /></svg
-            >PayPerCase
-        </span>
-
-        <!-- Menu: การเชื่อมต่อ -->
-        <div
-            class="menu-bar__item"
-            :class="{ active: openMenu === 'conn' }"
-            @click="toggleMenu('conn')"
-        >
-            การเชื่อมต่อ
-            <div v-if="openMenu === 'conn'" class="dropdown-menu">
-                <div
-                    class="dropdown-menu__item"
-                    @click.stop="closeAndEmit('open-connection')"
-                >
-                    ตั้งค่าการเชื่อมต่อ HOSxP
-                </div>
-                <div class="dropdown-menu__separator" />
-                <div
-                    class="dropdown-menu__item"
-                    @click.stop="closeAndEmit('reconnect')"
-                >
-                    เชื่อมต่อใหม่
-                </div>
-                <div
-                    class="dropdown-menu__item"
-                    @click.stop="closeAndEmit('disconnect')"
-                >
-                    ตัดการเชื่อมต่อ
+                        ตั้งค่าการเชื่อมต่อ HOSxP
+                    </div>
+                    <div class="dropdown-menu__separator" />
+                    <div
+                        class="dropdown-menu__item"
+                        @click.stop="closeAndEmit('reconnect')"
+                    >
+                        เชื่อมต่อใหม่
+                    </div>
+                    <div
+                        class="dropdown-menu__item"
+                        @click.stop="closeAndEmit('disconnect')"
+                    >
+                        ตัดการเชื่อมต่อ
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Menu: การตั้งค่า -->
-        <div
-            class="menu-bar__item"
-            :class="{ active: openMenu === 'settings' }"
-            @click="toggleMenu('settings')"
-        >
-            การตั้งค่า
-            <div v-if="openMenu === 'settings'" class="dropdown-menu">
-                <div
-                    class="dropdown-menu__item"
-                    @click.stop="closeAndEmit('open-settings')"
-                >
-                    ตั้งค่าระบบ
+            <!-- Menu: การตั้งค่า -->
+            <div
+                class="menu-bar__item"
+                :class="{ active: openMenu === 'settings' }"
+                @click="toggleMenu('settings')"
+            >
+                การตั้งค่า
+                <div v-if="openMenu === 'settings'" class="dropdown-menu">
+                    <div
+                        class="dropdown-menu__item"
+                        @click.stop="closeAndEmit('open-settings')"
+                    >
+                        ตั้งค่าระบบ
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Menu: เกี่ยวกับ -->
-        <div
-            class="menu-bar__item"
-            :class="{ active: openMenu === 'about' }"
-            @click="toggleMenu('about')"
-        >
-            เกี่ยวกับ
-            <div v-if="openMenu === 'about'" class="dropdown-menu">
-                <div
-                    class="dropdown-menu__item"
-                    @click.stop="closeAndEmit('show-safety')"
-                >
-                    นโยบายความปลอดภัย HOSxP
-                </div>
-                <div class="dropdown-menu__item" @click.stop="openDisclaimer">
-                    ข้อจำกัดความรับผิดชอบ
-                </div>
-                <div class="dropdown-menu__separator" />
-                <div class="dropdown-menu__item" @click.stop="closeMenu">
-                    <span>PayPerCase</span>
+            <!-- Menu: เกี่ยวกับ -->
+            <div
+                class="menu-bar__item"
+                :class="{ active: openMenu === 'about' }"
+                @click="toggleMenu('about')"
+            >
+                เกี่ยวกับ
+                <div v-if="openMenu === 'about'" class="dropdown-menu">
+                    <div
+                        class="dropdown-menu__item"
+                        @click.stop="closeAndEmit('show-safety')"
+                    >
+                        นโยบายความปลอดภัย HOSxP
+                    </div>
+                    <div
+                        class="dropdown-menu__item"
+                        @click.stop="openDisclaimer"
+                    >
+                        ข้อจำกัดความรับผิดชอบ
+                    </div>
+                    <div class="dropdown-menu__separator" />
+                    <div class="dropdown-menu__item" @click.stop="closeMenu">
+                        <span>PayPerCase</span>
+                    </div>
                 </div>
             </div>
+        </nav>
+
+        <div class="top-bar__right">
+            <div v-if="userName" class="user-chip">
+                <span class="user-chip__avatar">{{ avatarInitial }}</span>
+                <span class="user-chip__text">
+                    <span
+                        class="user-chip__name"
+                        :title="`${userName} (${userLogin})`"
+                        >{{ userName }}</span
+                    >
+                    <span class="user-chip__role">เจ้าหน้าที่</span>
+                </span>
+            </div>
+            <button
+                type="button"
+                class="top-bar__logout"
+                title="ออกจากระบบ"
+                aria-label="ออกจากระบบ"
+                @click="handleLogout"
+            >
+                <LogOut :size="14" />
+                <span>ออกจากระบบ</span>
+            </button>
         </div>
-    </nav>
+    </header>
 
     <!-- Disclaimer Modal -->
     <div
@@ -181,8 +159,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from "vue";
-import { X } from "lucide-vue-next";
+import { computed, ref, onMounted, onUnmounted } from "vue";
+import { useAppStore } from "@/stores/app";
+import { LogOut, X } from "lucide-vue-next";
+
+const props = defineProps<{
+    userName?: string;
+    userLogin?: string;
+}>();
 
 type MenuEmitEvent =
     | "open-connection"
@@ -199,10 +183,20 @@ const emit = defineEmits<{
     reconnect: [];
     disconnect: [];
     exit: [];
+    logout: [];
 }>();
+
+const store = useAppStore();
+const connected = computed(() => store.isConnected);
+const statusText = computed(() => store.statusText);
 
 const openMenu = ref<string | null>(null);
 const showDisclaimer = ref(false);
+
+const avatarInitial = computed(() => {
+    const name = props.userName?.trim() || props.userLogin?.trim() || "";
+    return Array.from(name)[0]?.toUpperCase() || "?";
+});
 
 function toggleMenu(name: string) {
     openMenu.value = openMenu.value === name ? null : name;
@@ -245,6 +239,11 @@ function closeDisclaimer() {
     showDisclaimer.value = false;
 }
 
+function handleLogout() {
+    closeMenu();
+    emit("logout");
+}
+
 function onClickOutside(e: MouseEvent) {
     const target = e.target as HTMLElement;
     if (!target.closest(".menu-bar__item")) {
@@ -257,34 +256,236 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
 </script>
 
 <style scoped>
-.menu-bar__logo {
-    color: #c5cae9;
-    font-weight: bold;
-    font-size: 13px;
-    padding: 4px 12px;
-    user-select: none;
+.top-bar {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    height: 56px;
+    padding: 0 18px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
 }
-.dropdown-menu__shortcut {
-    margin-left: auto;
-    font-size: 10px;
+
+.top-bar__left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.top-bar__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+}
+
+.top-bar__brand img {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    flex-shrink: 0;
+}
+
+.top-bar__titles {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    min-width: 0;
+}
+
+.top-bar__name {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.25px;
+    color: var(--text-primary);
+}
+
+.top-bar__sub {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10.5px;
     color: var(--text-gray);
-    padding-left: 16px;
+}
+
+.top-bar__health {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-surface-soft);
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.top-bar__health-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-gray);
+    flex-shrink: 0;
+}
+
+.top-bar__health.is-online .top-bar__health-dot {
+    background: var(--success);
+    box-shadow: 0 0 0 3px var(--success-soft);
+}
+
+.top-bar__health.is-offline .top-bar__health-dot {
+    background: var(--text-gray);
+    box-shadow: 0 0 0 3px var(--border-light);
+}
+
+.top-bar__nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 4px;
+}
+
+.menu-bar__item {
+    position: relative;
+    padding: 7px 12px;
+    border-radius: 999px;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        background 0.15s,
+        color 0.15s;
+}
+
+.menu-bar__item:hover {
+    background: var(--primary-soft-2);
+    color: var(--primary);
+}
+
+.menu-bar__item.active {
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.top-bar__right {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-left: auto;
+}
+
+.user-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 12px 4px 4px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-surface-soft);
+}
+
+.user-chip__avatar {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.user-chip__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.user-chip__name {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.user-chip__role {
+    font-size: 9.5px;
+    color: var(--text-gray);
+}
+
+.top-bar__logout {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        color 0.15s;
+}
+
+.top-bar__logout:hover {
+    background: var(--primary-soft-2);
+    border-color: var(--secondary);
+    color: var(--primary);
+}
+
+@media (max-width: 1180px) {
+    .top-bar__sub {
+        display: none;
+    }
+
+    .user-chip__role {
+        display: none;
+    }
+
+    .top-bar__logout span {
+        display: none;
+    }
 }
 
 /* Disclaimer modal */
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(13, 37, 61, 0.4);
+    background: rgba(31, 22, 51, 0.38);
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 24px;
     z-index: 1000;
 }
 .modal {
-    background: var(--bg-surface, #fff);
-    border-radius: var(--radius-lg, 12px);
-    border: 1px solid var(--border, #e3e8ee);
+    background: var(--bg-surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
     width: 420px;
     max-width: calc(100% - 40px);
@@ -294,45 +495,45 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 20px;
-    background: #f6f9fc;
-    border-bottom: 1px solid var(--border, #e3e8ee);
+    padding: 16px 20px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
     font-weight: 600;
-    font-size: 14px;
-    color: var(--text-primary, #0d253d);
+    font-size: 15px;
+    color: var(--text-primary);
 }
 .modal__close-btn {
     background: none;
     border: none;
     cursor: pointer;
-    color: var(--text-gray, #94a3b8);
-    padding: 4px;
-    border-radius: 4px;
+    color: var(--text-gray);
+    padding: 6px;
+    border-radius: 999px;
     display: flex;
     align-items: center;
     justify-content: center;
     transition: background 0.15s;
 }
 .modal__close-btn:hover {
-    background: var(--border-light, #f0f2f8);
-    color: var(--text-primary, #0d253d);
+    background: var(--primary-soft-2);
+    color: var(--primary);
 }
 .modal__body {
     font-size: 13px;
-    color: var(--text-primary, #0d253d);
+    color: var(--text-primary);
     line-height: 1.7;
     padding: 20px;
 }
 .modal__footer {
     text-align: right;
     padding: 12px 20px;
-    border-top: 1px solid var(--border, #e3e8ee);
+    border-top: 1px solid var(--border);
 }
 .btn {
-    background: #533afd;
+    background: var(--primary);
     color: #fff;
     border: none;
-    padding: 6px 16px;
+    padding: 7px 17px;
     border-radius: 9999px;
     cursor: pointer;
     font-size: 13px;
@@ -340,6 +541,6 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
     transition: background 0.15s;
 }
 .btn:hover {
-    background: #4434d4;
+    background: var(--primary-hover);
 }
 </style>

@@ -38,7 +38,7 @@ export const useAppStore = defineStore("app", () => {
   // ── Stats ────────────────────────────────────────────────────────────
   const statusText = computed(() => {
     if (isConnected.value) {
-      return `เชื่อมต่อ HOSxP: ${connectedHost.value} ✅`;
+      return "เชื่อมต่อ HOSxP ✅";
     }
     return "ไม่ได้เชื่อมต่อ HOSxP ❌";
   });

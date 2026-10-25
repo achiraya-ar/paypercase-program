@@ -41,19 +41,9 @@ pub fn test_connection(settings: &HosxpSettings) -> ConnectionTestResult {
                 message: format!("เชื่อมต่อไม่สำเร็จ ❌\n{}", e),
             },
             Ok(mut conn) => match conn.query_first::<String, _>("SELECT VERSION()") {
-                Ok(Some(version)) => ConnectionTestResult {
+                Ok(Some(_)) | Ok(None) => ConnectionTestResult {
                     ok: true,
-                    message: format!(
-                        "เชื่อมต่อสำเร็จ ✅\nMySQL/MariaDB Version: {}\nHost: {}:{}\nDatabase: {}",
-                        version, settings.host, settings.port, settings.database_name
-                    ),
-                },
-                Ok(None) => ConnectionTestResult {
-                    ok: true,
-                    message: format!(
-                        "เชื่อมต่อสำเร็จ ✅\nHost: {}:{}\nDatabase: {}",
-                        settings.host, settings.port, settings.database_name
-                    ),
+                    message: "เชื่อมต่อสำเร็จ ✅".to_string(),
                 },
                 Err(e) => ConnectionTestResult {
                     ok: false,
@@ -62,6 +52,86 @@ pub fn test_connection(settings: &HosxpSettings) -> ConnectionTestResult {
             },
         },
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Authentication
+// ─────────────────────────────────────────────────────────────────────────────
+
+pub struct OfficerAccount {
+    pub officer_id: i64,
+    pub login_name: String,
+    pub password_md5: String,
+    pub active: String,
+    pub auth_type_id: i64,
+    pub doctor_code: Option<String>,
+    pub display_name: String,
+}
+
+/// ค้นหาบัญชีเจ้าหน้าที่จาก officer_login_name (READ-ONLY)
+pub fn fetch_officer(pool: &Pool, login_name: &str) -> Result<Option<OfficerAccount>, String> {
+    let mut conn = pool
+        .get_conn()
+        .map_err(|e| format!("เชื่อมต่อฐานข้อมูล HOSxP ไม่สำเร็จ: {}", e))?;
+
+    let sql = r#"
+        SELECT
+            CAST(o.officer_id AS SIGNED) AS officer_id,
+            o.officer_login_name AS login_name,
+            COALESCE(o.officer_login_password_md5, '') AS password_md5,
+            COALESCE(o.officer_active, 'N') AS active,
+            CAST(COALESCE(o.officer_authentication_type_id, 1) AS SIGNED) AS auth_type_id,
+            NULLIF(o.officer_doctor_code, '') AS doctor_code,
+            COALESCE(
+                NULLIF(TRIM(CONCAT(
+                    COALESCE(o.officer_pname, ''),
+                    COALESCE(o.officer_fname, ''),
+                    ' ',
+                    COALESCE(o.officer_lname, '')
+                )), ''),
+                NULLIF(TRIM(d.name), ''),
+                ''
+            ) AS display_name
+        FROM officer o
+        LEFT JOIN doctor d ON d.code = NULLIF(o.officer_doctor_code, '')
+        WHERE o.officer_login_name = ?
+        LIMIT 1
+    "#;
+
+    let result: Option<mysql::Row> = conn
+        .exec_first(sql, (login_name,))
+        .map_err(|e| format!("ดึงข้อมูลบัญชีผู้ใช้ไม่สำเร็จ: {}", e))?;
+
+    Ok(result.map(|mut row| OfficerAccount {
+        officer_id: row
+            .take_opt::<i64, _>("officer_id")
+            .unwrap_or(Ok(0))
+            .unwrap_or_default(),
+        login_name: row
+            .take_opt::<String, _>("login_name")
+            .unwrap_or(Ok(String::new()))
+            .unwrap_or_default(),
+        password_md5: row
+            .take_opt::<String, _>("password_md5")
+            .unwrap_or(Ok(String::new()))
+            .unwrap_or_default(),
+        active: row
+            .take_opt::<String, _>("active")
+            .unwrap_or(Ok("N".to_string()))
+            .unwrap_or_else(|_| "N".to_string()),
+        auth_type_id: row
+            .take_opt::<i64, _>("auth_type_id")
+            .unwrap_or(Ok(1))
+            .unwrap_or(1),
+        doctor_code: row
+            .take_opt::<Option<String>, _>("doctor_code")
+            .unwrap_or(Ok(None))
+            .unwrap_or(None),
+        display_name: row
+            .take_opt::<String, _>("display_name")
+            .unwrap_or(Ok(String::new()))
+            .unwrap_or_default(),
+    }))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

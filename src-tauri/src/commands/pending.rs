@@ -14,6 +14,8 @@ pub fn upsert_pending(
     record: UpsertPendingInput,
     state: State<'_, Arc<AppState>>,
 ) -> Result<(), String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     local::upsert_pending_export(&db, &record).map_err(|e| e.to_string())
 }
@@ -25,6 +27,8 @@ pub fn get_pending_export(
     date_to: String,
     state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<PendingRow>, String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     local::get_pending_export(&db, &date_from, &date_to).map_err(|e| e.to_string())
 }
@@ -32,6 +36,8 @@ pub fn get_pending_export(
 /// ลบรายการจาก pending_export ด้วย id
 #[tauri::command]
 pub fn delete_pending_by_id(id: i64, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     local::delete_pending_by_id(&db, id).map_err(|e| e.to_string())
 }
@@ -45,6 +51,8 @@ pub fn export_pending_csv(
     file_path: String,
     state: State<'_, Arc<AppState>>,
 ) -> Result<String, String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let rows = local::get_pending_export(&db, &date_from, &date_to).map_err(|e| e.to_string())?;
 

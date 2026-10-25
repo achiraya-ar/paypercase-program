@@ -13,6 +13,14 @@ export interface ConnectionTestResult {
   message: string
 }
 
+export interface SessionUser {
+  officerId: number
+  loginName: string
+  displayName: string
+  doctorCode: string | null
+  role: string
+}
+
 export interface PttypeConfig {
   id: number
   pttype: string

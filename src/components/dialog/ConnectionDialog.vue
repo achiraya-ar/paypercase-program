@@ -11,24 +11,19 @@
             </div>
 
             <div class="modal__body" style="min-width: 540px">
-                <!-- Title -->
-                <p
-                    style="
-                        color: var(--text-gray);
-                        font-size: 12px;
-                        margin-bottom: 16px;
-                    "
+                <div
+                    v-if="hasSavedConnection"
+                    class="alert alert-info"
+                    style="font-size: 11.5px; line-height: 1.5"
                 >
-                    กรอกข้อมูลการเชื่อมต่อ MySQL ของระบบ HOSxP
-                    เพื่อดึงข้อมูลผู้ป่วย
-                </p>
+                    มีการบันทึกการเชื่อมต่อไว้แล้ว —
+                    ช่องข้อมูลถูกล้างเพื่อไม่แสดงค่าที่บันทึกไว้
+                    กรอกใหม่เมื่อต้องการเปลี่ยนการเชื่อมต่อ
+                </div>
 
                 <!-- Form -->
                 <div class="group-box" style="margin-bottom: 16px">
-                    <span class="group-box__title"
-                        >ข้อมูลการเชื่อมต่อ MySQL (HOSxP)</span
-                    >
-                    <div class="form-grid" style="padding-top: 12px">
+                    <div class="form-grid">
                         <label>Host / IP :</label>
                         <input
                             type="text"
@@ -127,9 +122,9 @@
                 <button
                     class="btn btn-warning"
                     :disabled="testing"
-                    @click="saveAndConnect"
+                    @click="connectOnly"
                 >
-                    <Save :size="14" /> บันทึกและเชื่อมต่อ
+                    <Plug :size="14" /> เชื่อมต่อ
                 </button>
                 <button class="btn btn-secondary" @click="$emit('close')">
                     ปิด
@@ -141,7 +136,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { Plug, X, Search, Save, AlertTriangle } from "lucide-vue-next";
+import { Plug, X, Search, AlertTriangle } from "lucide-vue-next";
 import { useAppStore } from "@/stores/app";
 import * as cmd from "@/composables/useCommands";
 import type { HosxpSettings } from "@/types";
@@ -159,12 +154,14 @@ const form = ref<HosxpSettings>({
 const testing = ref(false);
 const resultMsg = ref("");
 const resultOk = ref(false);
+const hasSavedConnection = ref(false);
 
 onMounted(async () => {
     try {
-        const s = await cmd.getHosxpSettings();
-        form.value = { ...s };
-    } catch {}
+        hasSavedConnection.value = await cmd.connectionConfigured();
+    } catch {
+        hasSavedConnection.value = false;
+    }
 });
 
 async function testOnly() {
@@ -182,7 +179,7 @@ async function testOnly() {
     }
 }
 
-async function saveAndConnect() {
+async function connectOnly() {
     testing.value = true;
     resultMsg.value = "";
     try {

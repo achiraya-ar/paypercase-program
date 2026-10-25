@@ -374,9 +374,5 @@ async function doExport() {
     min-height: 120px;
 }
 
-.data-table td[title] {
-    cursor: help;
-    text-decoration: underline dotted rgba(0, 0, 0, 0.15);
-    text-underline-offset: 2px;
-}
+
 </style>

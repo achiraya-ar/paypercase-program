@@ -1,6 +1,6 @@
 [package]
 name = "paypercase-program"
-version = "5.0.2"
+version = "5.26.1025"
 description = "PayPerCase — ระบบจัดการค่าตอบแทนพนักงานนวดแผนไทย"
 authors = ["PayPerCase"]
 edition = "2021"
@@ -29,3 +29,8 @@ hkdf = "0.13"
 rand = { version = "0.10", features = ["thread_rng"] }
 sha2 = "0.11"
 base64 = "0.22"
+md-5 = "0.10"
+encryptman-keyring = "0.1.4"
+
+[dev-dependencies]
+encryptman = "0.4.0"

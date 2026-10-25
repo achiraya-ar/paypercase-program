@@ -1,6 +1,7 @@
 // lib.rs — PayPerCase Tauri Application Setup
 // ไม่มีการแก้ไขข้อมูลใน HOSxP เป็นอันขาด
 
+mod auth;
 mod commands;
 mod db;
 mod models;
@@ -37,9 +38,12 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
+            // Authentication
+            commands::auth::connection_configured,
+            commands::auth::login,
+            commands::auth::logout,
+            commands::auth::current_session,
             // Connection
-            commands::connection::get_hosxp_settings,
-            commands::connection::save_hosxp_settings,
             commands::connection::test_hosxp_connection,
             commands::connection::connect_hosxp,
             commands::connection::disconnect_hosxp,

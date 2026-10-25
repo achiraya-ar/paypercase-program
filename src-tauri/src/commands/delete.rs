@@ -14,6 +14,8 @@ pub fn preview_delete_range(
     date_to: String,
     state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<PendingRow>, String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     local::preview_delete_range(&db, &date_from, &date_to).map_err(|e| e.to_string())
 }
@@ -25,6 +27,8 @@ pub fn delete_pending_range(
     date_to: String,
     state: State<'_, Arc<AppState>>,
 ) -> Result<usize, String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     local::delete_pending_by_range(&db, &date_from, &date_to).map_err(|e| e.to_string())
 }
@@ -32,6 +36,8 @@ pub fn delete_pending_range(
 /// ดึงสถิติรายเดือน
 #[tauri::command]
 pub fn get_monthly_stats(state: State<'_, Arc<AppState>>) -> Result<Vec<MonthlyStats>, String> {
+    state.require_session()?;
+
     let db = state.db.lock().map_err(|e| e.to_string())?;
     local::get_monthly_stats(&db).map_err(|e| e.to_string())
 }

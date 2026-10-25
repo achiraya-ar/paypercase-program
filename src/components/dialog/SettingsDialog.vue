@@ -23,11 +23,7 @@
                 <!-- Sub-tabs -->
                 <div
                     class="sub-tabs"
-                    style="
-                        padding: 0 16px;
-                        flex-shrink: 0;
-                        border-bottom: 1px solid var(--border-light);
-                    "
+                    style="flex-shrink: 0; border-bottom: 1px solid var(--border)"
                 >
                     <div
                         v-for="tab in tabs"

@@ -1,4 +1,6 @@
 // commands/connection.rs — HOSxP connection management commands
+// Connection settings are encrypted before being written to SQLite and are
+// never sent back to the webview as readable values.
 
 use std::sync::Arc;
 use tauri::State;
@@ -7,52 +9,32 @@ use crate::db::{hosxp, local};
 use crate::models::{ConnectionTestResult, HosxpSettings};
 use crate::state::AppState;
 
-/// โหลดค่าการเชื่อมต่อที่บันทึกไว้
-#[tauri::command]
-pub fn get_hosxp_settings(state: State<'_, Arc<AppState>>) -> Result<HosxpSettings, String> {
-    let db = state.db.lock().map_err(|e| e.to_string())?;
-    local::get_hosxp_settings(&db).map_err(|e| e.to_string())
-}
-
-/// บันทึกค่าการเชื่อมต่อ HOSxP
-#[tauri::command]
-pub fn save_hosxp_settings(
-    settings: HosxpSettings,
-    state: State<'_, Arc<AppState>>,
-) -> Result<(), String> {
-    let db = state.db.lock().map_err(|e| e.to_string())?;
-    local::save_hosxp_settings(&db, &settings).map_err(|e| e.to_string())
-}
-
 /// ทดสอบการเชื่อมต่อ HOSxP (ไม่บันทึก pool)
 #[tauri::command]
 pub fn test_hosxp_connection(settings: HosxpSettings) -> ConnectionTestResult {
     hosxp::test_connection(&settings)
 }
 
-/// เชื่อมต่อ HOSxP และบันทึก pool ไว้ใน state
+/// เชื่อมต่อ HOSxP, เข้ารหัสและบันทึกค่าที่ตั้งไว้ลง SQLite
 #[tauri::command]
 pub fn connect_hosxp(
     settings: HosxpSettings,
     state: State<'_, Arc<AppState>>,
 ) -> Result<ConnectionTestResult, String> {
-    // ทดสอบก่อน
     let test_result = hosxp::test_connection(&settings);
     if !test_result.ok {
         return Ok(test_result);
     }
 
-    // สร้าง pool
     let pool = hosxp::create_pool(&settings)?;
 
-    // บันทึก pool ใน state
+    {
+        let db = state.db.lock().map_err(|e| e.to_string())?;
+        local::save_hosxp_settings(&db, &settings).map_err(|e| e.to_string())?;
+    }
+
     let mut pool_guard = state.hosxp_pool.lock().map_err(|e| e.to_string())?;
     *pool_guard = Some(pool);
-
-    // บันทึกค่าการเชื่อมต่อใน SQLite
-    let db = state.db.lock().map_err(|e| e.to_string())?;
-    local::save_hosxp_settings(&db, &settings).map_err(|e| e.to_string())?;
-
     Ok(test_result)
 }
 
@@ -71,7 +53,7 @@ pub fn is_hosxp_connected(state: State<'_, Arc<AppState>>) -> Result<bool, Strin
     Ok(pool_guard.is_some())
 }
 
-/// Auto-connect โดยใช้ค่าที่บันทึกไว้
+/// Auto-connect จากค่าที่เข้ารหัสและบันทึกไว้
 #[tauri::command]
 pub fn auto_connect(state: State<'_, Arc<AppState>>) -> Result<ConnectionTestResult, String> {
     let settings = {

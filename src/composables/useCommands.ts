@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type {
   HosxpSettings,
   ConnectionTestResult,
+  SessionUser,
   PttypeConfig,
   ProcedureConfig,
   DrugConfig,
@@ -18,13 +19,20 @@ import type {
   ProviderLookup,
 } from '@/types'
 
+// ── Authentication ───────────────────────────────────────────────────────
+export const connectionConfigured = () =>
+  invoke<boolean>('connection_configured')
+
+export const login = (username: string, password: string) =>
+  invoke<SessionUser>('login', { input: { username, password } })
+
+export const logout = () =>
+  invoke<void>('logout')
+
+export const currentSession = () =>
+  invoke<SessionUser | null>('current_session')
+
 // ── Connection ────────────────────────────────────────────────────────────
-export const getHosxpSettings = () =>
-  invoke<HosxpSettings>('get_hosxp_settings')
-
-export const saveHosxpSettings = (settings: HosxpSettings) =>
-  invoke<void>('save_hosxp_settings', { settings })
-
 export const testHosxpConnection = (settings: HosxpSettings) =>
   invoke<ConnectionTestResult>('test_hosxp_connection', { settings })
 

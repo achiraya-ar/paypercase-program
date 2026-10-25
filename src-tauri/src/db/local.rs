@@ -1,7 +1,7 @@
-// db/local.rs — SQLite local database operations (paypercase.db + hosxp_connection.db)
+// db/local.rs — SQLite local database operations (paypercase.db)
 // ไม่มีการแก้ไขข้อมูลใน HOSxP เป็นอันขาด
 
-use rusqlite::{params, Connection, Result as SqliteResult};
+use rusqlite::{params, Connection, OptionalExtension, Result as SqliteResult};
 
 use crate::db::crypto;
 use crate::models::*;
@@ -229,20 +229,31 @@ pub fn init_config_db(conn: &Connection) -> SqliteResult<()> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  HOSxP Connection Settings
+//  HOSxP Connection Settings (encrypted at rest, never exposed to the webview)
 // ─────────────────────────────────────────────────────────────────────────────
 
-pub fn save_hosxp_settings(conn: &Connection, settings: &HosxpSettings) -> SqliteResult<()> {
-    let encrypted_host = crypto::encrypt_setting(&settings.host)
-        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
-    let encrypted_port = crypto::encrypt_setting(&settings.port.to_string())
-        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
-    let encrypted_database_name = crypto::encrypt_setting(&settings.database_name)
-        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
-    let encrypted_username = crypto::encrypt_setting(&settings.username)
-        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
-    let encrypted_password = crypto::encrypt_setting(&settings.password)
-        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(e))))?;
+fn crypto_to_sqlite(message: String) -> rusqlite::Error {
+    rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::other(message)))
+}
+
+fn save_hosxp_settings_with_cipher(
+    conn: &Connection,
+    settings: &HosxpSettings,
+    cipher: &crypto::SettingCipher,
+) -> SqliteResult<()> {
+    let encrypted_host = cipher.encrypt(&settings.host).map_err(crypto_to_sqlite)?;
+    let encrypted_port = cipher
+        .encrypt(&settings.port.to_string())
+        .map_err(crypto_to_sqlite)?;
+    let encrypted_database_name = cipher
+        .encrypt(&settings.database_name)
+        .map_err(crypto_to_sqlite)?;
+    let encrypted_username = cipher
+        .encrypt(&settings.username)
+        .map_err(crypto_to_sqlite)?;
+    let encrypted_password = cipher
+        .encrypt(&settings.password)
+        .map_err(crypto_to_sqlite)?;
 
     conn.execute(
         "INSERT INTO hosxp_connection (id, host, port, database_name, username, password)
@@ -264,65 +275,74 @@ pub fn save_hosxp_settings(conn: &Connection, settings: &HosxpSettings) -> Sqlit
     Ok(())
 }
 
+pub fn save_hosxp_settings(conn: &Connection, settings: &HosxpSettings) -> SqliteResult<()> {
+    let cipher = crypto::SettingCipher::new().map_err(crypto_to_sqlite)?;
+    save_hosxp_settings_with_cipher(conn, settings, &cipher)
+}
+
 pub fn get_hosxp_settings(conn: &Connection) -> SqliteResult<HosxpSettings> {
-    let result = conn.query_row(
-        "SELECT host, port, database_name, username, password FROM hosxp_connection WHERE id = 1",
-        [],
-        |row| {
-            let host = row.get::<_, String>(0).unwrap_or_default();
-            let port = row
-                .get::<_, String>(1)
-                .unwrap_or_else(|_| "3306".to_string());
-            let database_name = row.get::<_, String>(2).unwrap_or_default();
-            let username = row.get::<_, String>(3).unwrap_or_default();
-            let password = row.get::<_, String>(4).unwrap_or_default();
+    let row = conn
+        .query_row(
+            "SELECT host, port, database_name, username, password FROM hosxp_connection WHERE id = 1",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0).unwrap_or_default(),
+                    row.get::<_, String>(1)
+                        .unwrap_or_else(|_| "3306".to_string()),
+                    row.get::<_, String>(2).unwrap_or_default(),
+                    row.get::<_, String>(3).unwrap_or_default(),
+                    row.get::<_, String>(4).unwrap_or_default(),
+                ))
+            },
+        )
+        .optional()?;
 
-            let decrypted_port = crypto::decrypt_setting(&port).map_err(|e| {
-                rusqlite::Error::FromSqlConversionFailure(
-                    1,
-                    rusqlite::types::Type::Text,
-                    Box::new(std::io::Error::other(e)),
-                )
-            })?;
+    let Some((host, port, database_name, username, password)) = row else {
+        return Ok(HosxpSettings::default());
+    };
 
-            Ok(HosxpSettings {
-                host: crypto::decrypt_setting(&host).map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        0,
-                        rusqlite::types::Type::Text,
-                        Box::new(std::io::Error::other(e)),
-                    )
-                })?,
-                port: decrypted_port.parse::<u16>().unwrap_or(3306),
-                database_name: crypto::decrypt_setting(&database_name).map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        2,
-                        rusqlite::types::Type::Text,
-                        Box::new(std::io::Error::other(e)),
-                    )
-                })?,
-                username: crypto::decrypt_setting(&username).map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        3,
-                        rusqlite::types::Type::Text,
-                        Box::new(std::io::Error::other(e)),
-                    )
-                })?,
-                password: crypto::decrypt_setting(&password).map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        4,
-                        rusqlite::types::Type::Text,
-                        Box::new(std::io::Error::other(e)),
-                    )
-                })?,
-            })
-        },
-    );
-    match result {
-        Ok(s) => Ok(s),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(HosxpSettings::default()),
-        Err(e) => Err(e),
+    let raw_values = [
+        host.as_str(),
+        port.as_str(),
+        database_name.as_str(),
+        username.as_str(),
+        password.as_str(),
+    ];
+
+    if !raw_values
+        .iter()
+        .any(|value| crypto::SettingCipher::is_encrypted(value))
+    {
+        return Ok(HosxpSettings {
+            host,
+            port: port.parse::<u16>().unwrap_or(3306),
+            database_name,
+            username,
+            password,
+        });
     }
+
+    let cipher = crypto::SettingCipher::new().map_err(crypto_to_sqlite)?;
+    let needs_migration = raw_values
+        .iter()
+        .any(|value| crypto::SettingCipher::needs_migration(value));
+
+    let decrypted_port = cipher.decrypt(&port).map_err(crypto_to_sqlite)?;
+    let settings = HosxpSettings {
+        host: cipher.decrypt(&host).map_err(crypto_to_sqlite)?,
+        port: decrypted_port.parse::<u16>().unwrap_or(3306),
+        database_name: cipher.decrypt(&database_name).map_err(crypto_to_sqlite)?,
+        username: cipher.decrypt(&username).map_err(crypto_to_sqlite)?,
+        password: cipher.decrypt(&password).map_err(crypto_to_sqlite)?,
+    };
+
+    // Re-encrypt legacy values with the keychain-backed key on first read.
+    if needs_migration {
+        let _ = save_hosxp_settings_with_cipher(conn, &settings, &cipher);
+    }
+
+    Ok(settings)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -770,6 +790,41 @@ mod tests {
         assert_eq!(got.database_name, "hospDB");
         assert_eq!(got.username, "rootUser");
         assert_eq!(got.password, "SeCrEt123");
+    }
+
+    #[test]
+    fn test_hosxp_settings_migrates_legacy_v1_to_keychain_format() {
+        let conn = setup();
+
+        let host = crypto::encrypt_legacy_for_tests("legacy-host").unwrap();
+        let port = crypto::encrypt_legacy_for_tests("3306").unwrap();
+        let database = crypto::encrypt_legacy_for_tests("legacy-db").unwrap();
+        let username = crypto::encrypt_legacy_for_tests("legacy-user").unwrap();
+        let password = crypto::encrypt_legacy_for_tests("legacy-pass").unwrap();
+
+        conn.execute(
+            "UPDATE hosxp_connection
+             SET host = ?1, port = ?2, database_name = ?3, username = ?4, password = ?5
+             WHERE id = 1",
+            params![host, port, database, username, password],
+        )
+        .unwrap();
+
+        let got = get_hosxp_settings(&conn).unwrap();
+        assert_eq!(got.host, "legacy-host");
+        assert_eq!(got.port, 3306);
+        assert_eq!(got.database_name, "legacy-db");
+        assert_eq!(got.username, "legacy-user");
+        assert_eq!(got.password, "legacy-pass");
+
+        let migrated: String = conn
+            .query_row(
+                "SELECT host FROM hosxp_connection WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(migrated.starts_with("enc:v2:"));
     }
 
     // ── pttypes ─────────────────────────────────────────────────────────

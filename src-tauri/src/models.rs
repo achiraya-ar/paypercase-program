@@ -12,6 +12,17 @@ pub struct HosxpSettings {
     pub password: String,
 }
 
+/// ผู้ใช้ที่เข้าสู่ระบบผ่านบัญชีเจ้าหน้าที่ HOSxP
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionUser {
+    pub officer_id: i64,
+    pub login_name: String,
+    pub display_name: String,
+    pub doctor_code: Option<String>,
+    pub role: String,
+}
+
 /// สิทธิการรักษาที่ตั้งค่าไว้
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PttypeConfig {
