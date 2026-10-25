@@ -1,65 +1,84 @@
 <template>
-    <div class="flex-col h-full" style="gap: 8px; padding: 12px 12px 8px">
-        <!-- Filter / Action Panel -->
-        <div class="group-box" style="flex-shrink: 0">
-            <span class="group-box__title">ข้อมูลรอการส่งออก</span>
-            <div
-                class="flex items-center gap-12"
-                style="padding-top: 8px; flex-wrap: wrap"
-            >
-                <span class="nowrap">วันที่ :</span>
-                <CalendarPicker v-model="selectedDate" />
+    <div class="tab-content">
+        <div class="toolbar-card">
+            <div class="filter-bar">
+                <div class="command-intro">
+                    <span class="command-icon command-icon--pending">
+                        <Upload :size="17" />
+                    </span>
+                    <span class="command-copy">
+                        <span class="command-title">ส่งออกข้อมูล</span>
+                        <span class="command-sub"
+                            >ตรวจสอบและส่งออกเป็น CSV</span
+                        >
+                    </span>
+                </div>
+                <span class="command-divider" />
 
-                <span class="nowrap">ผู้ให้บริการ :</span>
-                <select v-model="selectedProvider" style="width: 240px">
-                    <option value="">ทั้งหมด</option>
-                    <option
-                        v-for="p in providers"
-                        :key="p.health_med_provider_id"
-                        :value="p.full_name"
-                    >
-                        {{ p.short_name || p.full_name }}
-                    </option>
-                </select>
+                <label class="filter-field">
+                    <span class="filter-field__label">วันที่</span>
+                    <CalendarPicker v-model="selectedDate" />
+                </label>
 
-                <button class="btn btn-secondary" @click="search">
-                    <Search :size="14" /> ค้นหา
-                </button>
-
-                <span class="flex-1" />
+                <label class="filter-field filter-field--provider">
+                    <span class="filter-field__label">ผู้ให้บริการ</span>
+                    <select v-model="selectedProvider">
+                        <option value="">ทั้งหมด</option>
+                        <option
+                            v-for="p in providers"
+                            :key="p.health_med_provider_id"
+                            :value="p.full_name"
+                        >
+                            {{ p.short_name || p.full_name }}
+                        </option>
+                    </select>
+                </label>
 
                 <button
-                    class="btn btn-warning"
-                    :disabled="filteredRows.length === 0"
+                    class="btn btn-secondary"
+                    :disabled="loading"
+                    @click="search"
+                >
+                    <span
+                        v-if="loading"
+                        class="spinner"
+                        style="width: 14px; height: 14px; border-width: 2px"
+                    />
+                    <Search :size="14" />
+                    ค้นหา
+                </button>
+
+                <span class="toolbar-spacer" />
+
+                <button
+                    class="btn btn-export"
+                    :disabled="filteredRows.length === 0 || loading"
                     @click="doExport"
                 >
-                    <Upload :size="14" /> ส่งออก CSV
+                    <Upload :size="14" />
+                    ส่งออก CSV
                 </button>
             </div>
         </div>
 
-        <!-- Alert -->
         <div v-if="error" class="alert alert-error" style="flex-shrink: 0">
             <AlertTriangle :size="14" /> {{ error }}
         </div>
 
-        <!-- Table -->
         <div class="table-wrapper flex-1 overflow-auto">
-            <table class="data-table">
+            <table class="data-table" style="min-width: 1100px; table-layout: fixed">
                 <thead>
                     <tr>
                         <th style="width: 40px">#</th>
-                        <th style="width: 90px">วันที่</th>
-                        <th style="width: 75px">HN</th>
-                        <th style="width: 110px">CID</th>
-                        <th style="width: 85px">ชื่อ</th>
-                        <th style="width: 85px">นามสกุล</th>
-                        <th style="width: 110px">สิทธิ</th>
-                        <th style="width: 150px">อาการสำคัญ</th>
-                        <th>การรักษา</th>
-                        <th style="width: 130px">ผู้ให้บริการ</th>
-                        <th style="width: 100px">รายได้รวม (฿)</th>
-                        <th style="width: 100px">ค่าตอบแทน (฿)</th>
+                        <th style="width: 90px">HN</th>
+                        <th style="width: 120px">CID</th>
+                        <th style="width: 140px">ชื่อ-นามสกุล</th>
+                        <th style="width: 70px">สิทธิ</th>
+                        <th style="width: 130px">อาการสำคัญ</th>
+                        <th style="width: 140px">การรักษา</th>
+                        <th style="width: 120px">ผู้ให้บริการ</th>
+                        <th style="width: 90px">รายได้ (฿)</th>
+                        <th style="width: 110px">ค่าตอบแทน (฿)</th>
                         <th style="width: 60px">ลบ</th>
                     </tr>
                 </thead>
@@ -68,11 +87,11 @@
                         <td style="text-align: center" class="text-sm">
                             {{ idx + 1 }}
                         </td>
-                        <td class="text-sm">{{ row.visit_date }}</td>
-                        <td class="text-sm">{{ row.hn }}</td>
-                        <td class="text-sm">{{ row.cid }}</td>
-                        <td>{{ row.first_name }}</td>
-                        <td>{{ row.last_name }}</td>
+                                                <td class="text-sm" :title="`HN: ${row.hn} • VN: ${row.vn}`">{{ row.hn }}</td>
+                        <td class="text-sm" :title="row.cid">{{ row.cid }}</td>
+                        <td :title="`${row.first_name} ${row.last_name}`">
+                            {{ row.first_name }} {{ row.last_name }}
+                        </td>
                         <td :title="rightsTooltip(row.rights)">
                             {{ shortRightsDisplay(row.rights) }}
                         </td>
@@ -89,13 +108,13 @@
                         <td
                             style="
                                 text-align: right;
-                                font-weight: bold;
-                                color: var(--highlight);
+                                font-weight: 600;
+                                color: var(--primary);
                             "
                         >
                             {{ row.payout_amount.toFixed(2) }}
                         </td>
-                        <td style="text-align: center">
+                        <td class="actions-cell" style="text-align: center">
                             <button
                                 class="btn btn-danger btn-sm"
                                 @click="deleteRow(row.id)"
@@ -105,36 +124,34 @@
                             </button>
                         </td>
                     </tr>
-                    <tr v-if="filteredRows.length === 0">
-                        <td
-                            colspan="13"
-                            style="
-                                text-align: center;
-                                padding: 32px;
-                                color: var(--text-gray);
-                            "
-                        >
-                            กดปุ่ม "ค้นหา" เพื่อแสดงรายการ
+                    <tr v-if="loading">
+                        <td colspan="11">
+                            <div class="empty-state">
+                                <span class="spinner" />
+                                <span class="empty-state__title">
+                                    กำลังโหลดข้อมูล...
+                                </span>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-else-if="filteredRows.length === 0">
+                        <td colspan="11">
+                            <div class="empty-state">
+                                <span class="empty-state__icon">
+                                    <Upload :size="22" />
+                                </span>
+                                <span class="empty-state__title">
+                                    ยังไม่มีข้อมูลรอส่งออก
+                                </span>
+                                <span class="empty-state__text">
+                                    เมื่อบันทึกค่าตอบแทนจากหน้าข้อมูลผู้ป่วย
+                                    รายการจะมาแสดงที่นี่
+                                </span>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
             </table>
-        </div>
-
-        <!-- Stats -->
-        <div
-            class="flex items-center gap-12"
-            style="font-size: 12px; color: var(--text-muted); flex-shrink: 0"
-        >
-            <span>พบ {{ filteredRows.length }} รายการ</span>
-            <span v-if="filteredRows.length > 0">|</span>
-            <span v-if="filteredRows.length > 0"
-                >รายได้รวม: {{ totalRevenue.toFixed(2) }} ฿</span
-            >
-            <span v-if="filteredRows.length > 0">|</span>
-            <span v-if="filteredRows.length > 0"
-                >ค่าตอบแทนรวม: {{ totalPayout.toFixed(2) }} ฿</span
-            >
         </div>
     </div>
 </template>
@@ -166,6 +183,7 @@ const providers = ref<ProviderConfig[]>([]);
 const procedures = ref<ProcedureConfig[]>([]);
 const drugs = ref<DrugConfig[]>([]);
 const pttypes = ref<PttypeConfig[]>([]);
+const loading = ref(false);
 const error = ref("");
 
 function todayStr() {
@@ -178,13 +196,6 @@ const filteredRows = computed(() => {
         r.therapist.includes(selectedProvider.value),
     );
 });
-
-const totalRevenue = computed(() =>
-    filteredRows.value.reduce((s, r) => s + r.total_revenue, 0),
-);
-const totalPayout = computed(() =>
-    filteredRows.value.reduce((s, r) => s + r.payout_amount, 0),
-);
 
 onMounted(async () => {
     try {
@@ -205,6 +216,8 @@ onMounted(async () => {
     } catch (e) {
         console.error("load lookups:", e);
     }
+
+    await search();
 });
 
 watch(
@@ -279,7 +292,9 @@ function csvEscape(s: string): string {
 }
 
 async function search() {
+    if (loading.value) return;
     error.value = "";
+    loading.value = true;
     try {
         allRows.value = await cmd.getPendingExport(
             selectedDate.value,
@@ -287,6 +302,8 @@ async function search() {
         );
     } catch (e: any) {
         error.value = String(e);
+    } finally {
+        loading.value = false;
     }
 }
 

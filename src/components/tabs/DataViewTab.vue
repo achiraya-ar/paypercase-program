@@ -1,26 +1,38 @@
 <template>
-    <div class="flex-col h-full" style="gap: 8px; padding: 12px 12px 8px">
-        <!-- Filter Panel -->
-        <div class="group-box" style="flex-shrink: 0">
-            <span class="group-box__title">ตัวกรองข้อมูล</span>
-            <div
-                class="flex items-center gap-12"
-                style="padding-top: 8px; flex-wrap: wrap"
-            >
-                <span class="nowrap">วันที่ :</span>
-                <CalendarPicker v-model="selectedDate" />
+    <div class="tab-content">
+        <div class="toolbar-card">
+            <div class="filter-bar">
+                <div class="command-intro">
+                    <span class="command-icon command-icon--data">
+                        <ClipboardList :size="17" />
+                    </span>
+                    <span class="command-copy">
+                        <span class="command-title">บันทึกค่าตอบแทน</span>
+                        <span class="command-sub"
+                            >เลือกวันที่และกำหนดค่าตอบแทน</span
+                        >
+                    </span>
+                </div>
+                <span class="command-divider" />
 
-                <span class="nowrap">ผู้ให้บริการ :</span>
-                <select v-model="selectedProvider" style="width: 240px">
-                    <option value="">ทั้งหมด</option>
-                    <option
-                        v-for="p in providers"
-                        :key="p.health_med_provider_id"
-                        :value="p.full_name"
-                    >
-                        {{ p.short_name || p.full_name }}
-                    </option>
-                </select>
+                <label class="filter-field">
+                    <span class="filter-field__label">วันที่</span>
+                    <CalendarPicker v-model="selectedDate" />
+                </label>
+
+                <label class="filter-field filter-field--provider">
+                    <span class="filter-field__label">ผู้ให้บริการ</span>
+                    <select v-model="selectedProvider">
+                        <option value="">ทั้งหมด</option>
+                        <option
+                            v-for="p in providers"
+                            :key="p.health_med_provider_id"
+                            :value="p.full_name"
+                        >
+                            {{ p.short_name || p.full_name }}
+                        </option>
+                    </select>
+                </label>
 
                 <button
                     class="btn btn-secondary"
@@ -32,44 +44,52 @@
                         class="spinner"
                         style="width: 14px; height: 14px; border-width: 2px"
                     />
-                    <RefreshCw :size="14" /> ดึงข้อมูล
+                    <RefreshCw :size="14" />
+                    ดึงข้อมูล
                 </button>
 
-                <span class="flex-1" />
+                <span class="toolbar-spacer" />
 
-                <button
-                    class="btn btn-primary"
-                    :disabled="!hasSelection"
-                    @click="saveSelected"
-                >
-                    <Save :size="14" /> บันทึกที่เลือก
-                </button>
+                <div class="toolbar-actions">
+                    <button
+                        v-if="hasSelection"
+                        class="btn btn-ghost"
+                        @click="clearSelection"
+                    >
+                        ล้างการเลือก
+                    </button>
+                    <button
+                        class="btn btn-primary"
+                        :disabled="!hasSelection"
+                        @click="saveSelected"
+                    >
+                        <Save :size="14" />
+                        บันทึกที่เลือก
+                        <span v-if="hasSelection">({{ selectedVns.length }})</span>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- Alert -->
         <div v-if="error" class="alert alert-error" style="flex-shrink: 0">
             <AlertTriangle :size="14" /> {{ error }}
         </div>
 
-        <!-- Table -->
         <div class="table-wrapper flex-1 overflow-auto">
-            <table class="data-table">
+            <table class="data-table" style="min-width: 1100px; table-layout: fixed">
                 <thead>
                     <tr>
                         <th style="width: 40px">#</th>
-                        <th style="width: 90px">วันที่</th>
-                        <th style="width: 80px">HN</th>
-                        <th style="width: 115px">CID</th>
-                        <th style="width: 90px">ชื่อ</th>
-                        <th style="width: 90px">นามสกุล</th>
-                        <th style="width: 80px">สิทธิ</th>
-                        <th style="width: 160px">อาการสำคัญ</th>
-                        <th>การรักษา</th>
-                        <th style="width: 140px">ผู้ให้บริการ</th>
+                        <th style="width: 90px">HN</th>
+                        <th style="width: 120px">CID</th>
+                        <th style="width: 140px">ชื่อ-นามสกุล</th>
+                        <th style="width: 70px">สิทธิ</th>
+                        <th style="width: 130px">อาการสำคัญ</th>
+                        <th style="width: 140px">การรักษา</th>
+                        <th style="width: 120px">ผู้ให้บริการ</th>
                         <th style="width: 90px">ราคา (฿)</th>
                         <th style="width: 110px">ค่าตอบแทน</th>
-                        <th style="width: 70px">บันทึก</th>
+                        <th style="width: 60px">บันทึก</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -84,11 +104,11 @@
                         <td class="text-sm" style="text-align: center">
                             {{ idx + 1 }}
                         </td>
-                        <td class="text-sm">{{ row.service_date }}</td>
-                        <td class="text-sm">{{ row.hn }}</td>
-                        <td class="text-sm">{{ row.cid }}</td>
-                        <td>{{ row.first_name }}</td>
-                        <td>{{ row.last_name }}</td>
+                                                <td class="text-sm" :title="`HN: ${row.hn} • VN: ${row.vn}`">{{ row.hn }}</td>
+                        <td class="text-sm" :title="row.cid">{{ row.cid }}</td>
+                        <td :title="`${row.first_name} ${row.last_name}`">
+                            {{ row.first_name }} {{ row.last_name }}
+                        </td>
                         <td>
                             <span :title="row.pttype_display_name">{{
                                 shortPttype(row)
@@ -146,7 +166,7 @@
                             >
                             <span v-else class="text-sm text-gray">N/A</span>
                         </td>
-                        <td style="text-align: center">
+                        <td class="actions-cell" style="text-align: center">
                             <input
                                 v-if="!row._locked && !row._multi_provider"
                                 type="checkbox"
@@ -180,37 +200,32 @@
                         </td>
                     </tr>
                     <tr v-if="filteredRows.length === 0 && !loading">
-                        <td
-                            colspan="13"
-                            style="
-                                text-align: center;
-                                padding: 32px;
-                                color: var(--text-gray);
-                            "
-                        >
-                            {{
-                                rawRows.length === 0
-                                    ? 'กดปุ่ม "ดึงข้อมูล" เพื่อแสดงรายการ'
-                                    : "ไม่มีข้อมูลตามตัวกรองที่เลือก"
-                            }}
+                        <td colspan="11">
+                            <div class="empty-state">
+                                <span class="empty-state__icon">
+                                    <ClipboardList :size="22" />
+                                </span>
+                                <span class="empty-state__title">
+                                    {{
+                                        rawRows.length === 0
+                                            ? "ยังไม่มีข้อมูล"
+                                            : "ไม่พบข้อมูลตามตัวกรอง"
+                                    }}
+                                </span>
+                                <span class="empty-state__text">
+                                    {{
+                                        rawRows.length === 0
+                                            ? "เลือกวันที่ แล้วกด “ดึงข้อมูล” เพื่อเริ่มต้น"
+                                            : "ลองเลือกผู้ให้บริการอื่น หรือกดดึงข้อมูลใหม่"
+                                    }}
+                                </span>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
 
-        <!-- Stats bar -->
-        <div
-            class="flex items-center gap-12"
-            style="font-size: 12px; color: var(--text-muted); flex-shrink: 0"
-        >
-            <span>พบ {{ rawRows.length }} รายการ</span>
-            <span>|</span>
-            <span>บันทึกแล้ว {{ lockedCount }} รายการ</span>
-            <span>|</span>
-            <span>เลือกแล้ว {{ selectedVns.length }} รายการ</span>
-        </div>
-        <!-- Loading overlay -->
         <div
             v-if="loading"
             class="loading-overlay"
@@ -223,7 +238,7 @@
                     style="width: 28px; height: 28px; border-width: 3px"
                 ></div>
                 <div style="margin-left: 12px; font-weight: 600">
-                    กำลังดึงข้อมูล...
+                    กำลังดึงข้อมูลจาก HOSxP...
                 </div>
             </div>
         </div>
@@ -292,7 +307,15 @@ import type {
 } from "@/types";
 import { useToast } from "@/composables/useToast";
 import CalendarPicker from "@/components/controls/CalendarPicker.vue";
-import { RefreshCw, Save, AlertTriangle, Lock, Ban, X } from "lucide-vue-next";
+import {
+    RefreshCw,
+    Save,
+    AlertTriangle,
+    Lock,
+    Ban,
+    X,
+    ClipboardList,
+} from "lucide-vue-next";
 
 const store = useAppStore();
 const emit = defineEmits<{ "pending-changed": [] }>();
@@ -322,10 +345,11 @@ const filteredRows = computed(() => {
     );
 });
 
-const lockedCount = computed(
-    () => rawRows.value.filter((r) => r._locked).length,
-);
 const hasSelection = computed(() => selectedVns.value.length > 0);
+
+function clearSelection() {
+    selectedVns.value = [];
+}
 
 // ── Lifecycle ──────────────────────────────────────────────────────────
 onMounted(async () => {
@@ -438,26 +462,27 @@ async function saveSelected() {
     }
 
     try {
-        for (const row of rowsToSave) {
-            await cmd.upsertPending({
-                visit_date: row.service_date || selectedDate.value,
-                vn: row.vn,
-                hn: row.hn,
-                cid: row.cid,
-                first_name: row.first_name,
-                last_name: row.last_name,
-                gender: row.gender,
-                age: row.age,
-                rights: resolveRightsShort(row),
-                symptoms: row.chief_complaint,
-                procedure: resolveProcedureShort(row),
-                therapist: cleanProviderName(row.provider_names),
-                total_revenue: row.total_sum_price,
-                payout_amount: row._selected_payout!,
-            });
-        }
+        const records = rowsToSave.map((row) => ({
+            visit_date: row.service_date || selectedDate.value,
+            vn: row.vn,
+            hn: row.hn,
+            cid: row.cid,
+            first_name: row.first_name,
+            last_name: row.last_name,
+            gender: row.gender,
+            age: row.age,
+            rights: resolveRightsShort(row),
+            symptoms: row.chief_complaint,
+            procedure: resolveProcedureShort(row),
+            therapist: cleanProviderName(row.provider_names),
+            total_revenue: row.total_sum_price,
+            payout_amount: row._selected_payout!,
+        }));
 
-        showToast(`บันทึก ${rowsToSave.length} รายการสำเร็จ`, "success");
+        for (const record of records) {
+            await cmd.upsertPending(record);
+        }
+        showToast(`บันทึก ${records.length} รายการสำเร็จ`, "success");
         selectedVns.value = [];
         await refreshLocks();
         emit("pending-changed");

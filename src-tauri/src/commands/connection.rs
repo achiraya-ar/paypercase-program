@@ -5,28 +5,38 @@
 use std::sync::Arc;
 use tauri::State;
 
+use super::pool::with_hosxp_pool;
 use crate::db::{hosxp, local};
 use crate::models::{ConnectionTestResult, HosxpSettings};
 use crate::state::AppState;
 
 /// ทดสอบการเชื่อมต่อ HOSxP (ไม่บันทึก pool)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn test_hosxp_connection(settings: HosxpSettings) -> ConnectionTestResult {
     hosxp::test_connection(&settings)
 }
 
 /// เชื่อมต่อ HOSxP, เข้ารหัสและบันทึกค่าที่ตั้งไว้ลง SQLite
-#[tauri::command]
+#[tauri::command(async)]
 pub fn connect_hosxp(
     settings: HosxpSettings,
     state: State<'_, Arc<AppState>>,
 ) -> Result<ConnectionTestResult, String> {
-    let test_result = hosxp::test_connection(&settings);
-    if !test_result.ok {
-        return Ok(test_result);
+    let pool = match hosxp::create_pool(&settings) {
+        Ok(pool) => pool,
+        Err(e) => {
+            return Ok(ConnectionTestResult {
+                ok: false,
+                message: format!("เชื่อมต่อไม่สำเร็จ ❌\n{}", e),
+            });
+        }
+    };
+    if let Err(e) = hosxp::ping(&pool) {
+        return Ok(ConnectionTestResult {
+            ok: false,
+            message: format!("เชื่อมต่อไม่สำเร็จ ❌\n{}", e),
+        });
     }
-
-    let pool = hosxp::create_pool(&settings)?;
 
     {
         let db = state.db.lock().map_err(|e| e.to_string())?;
@@ -35,7 +45,10 @@ pub fn connect_hosxp(
 
     let mut pool_guard = state.hosxp_pool.lock().map_err(|e| e.to_string())?;
     *pool_guard = Some(pool);
-    Ok(test_result)
+    Ok(ConnectionTestResult {
+        ok: true,
+        message: "เชื่อมต่อสำเร็จ ✅".to_string(),
+    })
 }
 
 /// ตัดการเชื่อมต่อ HOSxP
@@ -53,27 +66,24 @@ pub fn is_hosxp_connected(state: State<'_, Arc<AppState>>) -> Result<bool, Strin
     Ok(pool_guard.is_some())
 }
 
-/// Auto-connect จากค่าที่เข้ารหัสและบันทึกไว้
-#[tauri::command]
+/// Auto-connect โดยใช้ pool ที่มีอยู่ หรือสร้างจากค่าที่บันทึกไว้
+#[tauri::command(async)]
 pub fn auto_connect(state: State<'_, Arc<AppState>>) -> Result<ConnectionTestResult, String> {
-    let settings = {
-        let db = state.db.lock().map_err(|e| e.to_string())?;
-        local::get_hosxp_settings(&db).map_err(|e| e.to_string())?
-    };
+    let result = with_hosxp_pool(state.inner().as_ref(), hosxp::ping);
 
-    if settings.host.is_empty() {
-        return Ok(ConnectionTestResult {
-            ok: false,
-            message: "ยังไม่ได้ตั้งค่าการเชื่อมต่อ HOSxP".to_string(),
-        });
+    match result {
+        Ok(()) => Ok(ConnectionTestResult {
+            ok: true,
+            message: "เชื่อมต่อ HOSxP พร้อมใช้งาน".to_string(),
+        }),
+        Err(e) => {
+            if let Ok(mut pool_guard) = state.hosxp_pool.lock() {
+                *pool_guard = None;
+            }
+            Ok(ConnectionTestResult {
+                ok: false,
+                message: e,
+            })
+        }
     }
-
-    let test_result = hosxp::test_connection(&settings);
-    if test_result.ok {
-        let pool = hosxp::create_pool(&settings)?;
-        let mut pool_guard = state.hosxp_pool.lock().map_err(|e| e.to_string())?;
-        *pool_guard = Some(pool);
-    }
-
-    Ok(test_result)
 }

@@ -98,6 +98,21 @@
     <text x="300" y="256" text-anchor="middle" font-family="'IBM Plex Sans Thai','Tahoma',sans-serif" font-size="58" font-weight="700" fill="#B45309" opacity="0.65">฿</text>
   </g>
 
+  <!-- rolling coin: enters from the left, rests, then rolls out to the right -->
+  <g transform="translate(346 354)">
+    <g class="coin-roll-move">
+      <ellipse cx="0" cy="36" rx="30" ry="7" fill="#311055" opacity="0.16" />
+      <g class="coin-roll-spin">
+        <circle r="28" fill="#B45309" opacity="0.2" transform="translate(2 5)" />
+        <circle r="28" fill="url(#money-coin)" />
+        <circle r="28" fill="none" stroke="#D97706" stroke-width="2" opacity="0.4" />
+        <circle r="20" fill="none" stroke="#FFFFFF" stroke-width="1.8" opacity="0.55" />
+        <text x="0" y="10" text-anchor="middle" font-family="'IBM Plex Sans Thai','Tahoma',sans-serif" font-size="28" font-weight="700" fill="#B45309">฿</text>
+        <ellipse cx="-9" cy="-12" rx="7" ry="4" transform="rotate(-30 -9 -12)" fill="#FFFFFF" opacity="0.6" />
+      </g>
+    </g>
+  </g>
+
   <!-- coin stack -->
   <g>
     <ellipse cx="462" cy="368" rx="46" ry="13" fill="#311055" opacity="0.12" />
@@ -127,4 +142,98 @@
     <path d="M522 374L525 380L531 383L525 386L522 392L519 386L513 383L519 380Z" opacity="0.45" />
     <path d="M336 390L339 396L345 399L339 402L336 408L333 402L327 399L333 396Z" opacity="0.4" />
   </g>
+
+  <style>
+    .coin-roll-move {
+      animation: coin-roll-move 10s linear 0.45s infinite both;
+    }
+
+    .coin-roll-spin {
+      animation: coin-roll-spin 10s linear 0.45s infinite both;
+      transform-origin: 0px 0px;
+    }
+
+    @keyframes coin-roll-move {
+      0% {
+        transform: translateX(-420px);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.16, 0.84, 0.22, 1);
+      }
+      44% {
+        transform: translateX(8px);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      47% {
+        transform: translateX(-3px);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      49% {
+        transform: translateX(2px);
+        opacity: 1;
+        animation-timing-function: linear;
+      }
+      50% {
+        transform: translateX(0);
+        opacity: 1;
+        animation-timing-function: linear;
+      }
+      80% {
+        transform: translateX(0);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
+      }
+      94% {
+        transform: translateX(40px);
+        opacity: 1;
+        animation-timing-function: linear;
+      }
+      100% {
+        transform: translateX(40px);
+        opacity: 0;
+      }
+    }
+
+    @keyframes coin-roll-spin {
+      0% {
+        transform: rotate(0deg);
+        animation-timing-function: cubic-bezier(0.16, 0.84, 0.22, 1);
+      }
+      44% {
+        transform: rotate(748deg);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      47% {
+        transform: rotate(712deg);
+        animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      49% {
+        transform: rotate(724deg);
+        animation-timing-function: linear;
+      }
+      50% {
+        transform: rotate(720deg);
+        animation-timing-function: linear;
+      }
+      80% {
+        transform: rotate(720deg);
+        animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
+      }
+      94% {
+        transform: rotate(800deg);
+        animation-timing-function: linear;
+      }
+      100% {
+        transform: rotate(800deg);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .coin-roll-move,
+      .coin-roll-spin {
+        animation: none;
+      }
+    }
+  </style>
 </svg>

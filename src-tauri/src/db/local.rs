@@ -280,6 +280,25 @@ pub fn save_hosxp_settings(conn: &Connection, settings: &HosxpSettings) -> Sqlit
     save_hosxp_settings_with_cipher(conn, settings, &cipher)
 }
 
+pub fn has_saved_hosxp_settings(conn: &Connection) -> SqliteResult<bool> {
+    let row = conn
+        .query_row(
+            "SELECT host, username FROM hosxp_connection WHERE id = 1",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0).unwrap_or_default(),
+                    row.get::<_, String>(1).unwrap_or_default(),
+                ))
+            },
+        )
+        .optional()?;
+
+    Ok(row
+        .map(|(host, username)| !host.trim().is_empty() && !username.trim().is_empty())
+        .unwrap_or(false))
+}
+
 pub fn get_hosxp_settings(conn: &Connection) -> SqliteResult<HosxpSettings> {
     let row = conn
         .query_row(

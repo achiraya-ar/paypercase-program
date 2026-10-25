@@ -1,253 +1,187 @@
 <template>
     <header class="top-bar">
         <div class="top-bar__left">
-            <button
-                type="button"
-                class="top-bar__brand"
-                title="ตั้งค่าระบบ"
-                aria-label="เปิดการตั้งค่า PayPerCase"
-                @click="emit('open-settings')"
-            >
-                <img src="/app-icon.svg" alt="" />
-                <span class="top-bar__titles">
-                    <span class="top-bar__name">PayPerCase</span>
-                    <span class="top-bar__sub"
-                        >ระบบจัดการค่าตอบแทนพนักงานนวดแผนไทย</span
-                    >
-                </span>
-            </button>
+            <div class="top-bar__brand-wrap">
+                <button
+                    type="button"
+                    class="top-bar__brand"
+                    title="ตั้งค่าโปรแกรม"
+                    aria-haspopup="menu"
+                    :aria-expanded="showAppMenu"
+                    @click="toggleAppMenu"
+                >
+                    <img src="/app-icon.svg" alt="" />
+                    <span class="top-bar__titles">
+                        <span class="top-bar__name-row">
+                            <span class="top-bar__name">PayPerCase</span>
+                            <span
+                                class="top-bar__health-dot"
+                                :class="connected ? 'is-online' : 'is-offline'"
+                                :title="healthTitle"
+                                :aria-label="healthTitle"
+                                role="status"
+                            />
+                        </span>
+                        <span class="top-bar__sub"
+                            >ระบบจัดการค่าตอบแทนพนักงานนวดแผนไทย</span
+                        >
+                    </span>
+                </button>
 
-            <span
-                class="top-bar__health"
-                :class="connected ? 'is-online' : 'is-offline'"
-                :title="statusText"
-                role="status"
-            >
-                <span class="top-bar__health-dot" aria-hidden="true" />
-                HOSxP
-            </span>
+                <Transition name="dropdown">
+                    <div
+                        v-if="showAppMenu"
+                        class="dropdown-menu top-bar__app-menu"
+                        role="menu"
+                    >
+                        <div
+                            class="dropdown-menu__item"
+                            role="menuitem"
+                            @click="handleAppAction('connection')"
+                        >
+                            <Settings :size="14" />
+                            ตั้งค่าการเชื่อมต่อ
+                        </div>
+                        <div
+                            class="dropdown-menu__item"
+                            role="menuitem"
+                            @click="handleAppAction('settings')"
+                        >
+                            <SlidersHorizontal :size="14" />
+                            ตั้งค่าระบบ
+                        </div>
+                    </div>
+                </Transition>
+            </div>
         </div>
 
-        <nav class="top-bar__nav" aria-label="เมนูหลัก">
-            <!-- Menu: การเชื่อมต่อ -->
-            <div
-                class="menu-bar__item"
-                :class="{ active: openMenu === 'conn' }"
-                @click="toggleMenu('conn')"
+        <nav class="top-bar__nav" role="tablist" aria-label="เมนูหลัก">
+            <button
+                v-for="item in navItems"
+                :key="item.key"
+                type="button"
+                class="nav-pill"
+                :class="[
+                    `nav-pill--${item.tone}`,
+                    { active: store.activeTab === item.key },
+                ]"
+                role="tab"
+                :aria-selected="store.activeTab === item.key"
+                :title="item.title"
+                @click="store.setTab(item.key)"
             >
-                การเชื่อมต่อ
-                <div v-if="openMenu === 'conn'" class="dropdown-menu">
-                    <div
-                        class="dropdown-menu__item"
-                        @click.stop="closeAndEmit('open-connection')"
-                    >
-                        ตั้งค่าการเชื่อมต่อ HOSxP
-                    </div>
-                    <div class="dropdown-menu__separator" />
-                    <div
-                        class="dropdown-menu__item"
-                        @click.stop="closeAndEmit('reconnect')"
-                    >
-                        เชื่อมต่อใหม่
-                    </div>
-                    <div
-                        class="dropdown-menu__item"
-                        @click.stop="closeAndEmit('disconnect')"
-                    >
-                        ตัดการเชื่อมต่อ
-                    </div>
-                </div>
-            </div>
-
-            <!-- Menu: การตั้งค่า -->
-            <div
-                class="menu-bar__item"
-                :class="{ active: openMenu === 'settings' }"
-                @click="toggleMenu('settings')"
-            >
-                การตั้งค่า
-                <div v-if="openMenu === 'settings'" class="dropdown-menu">
-                    <div
-                        class="dropdown-menu__item"
-                        @click.stop="closeAndEmit('open-settings')"
-                    >
-                        ตั้งค่าระบบ
-                    </div>
-                </div>
-            </div>
-
-            <!-- Menu: เกี่ยวกับ -->
-            <div
-                class="menu-bar__item"
-                :class="{ active: openMenu === 'about' }"
-                @click="toggleMenu('about')"
-            >
-                เกี่ยวกับ
-                <div v-if="openMenu === 'about'" class="dropdown-menu">
-                    <div
-                        class="dropdown-menu__item"
-                        @click.stop="closeAndEmit('show-safety')"
-                    >
-                        นโยบายความปลอดภัย HOSxP
-                    </div>
-                    <div
-                        class="dropdown-menu__item"
-                        @click.stop="openDisclaimer"
-                    >
-                        ข้อจำกัดความรับผิดชอบ
-                    </div>
-                    <div class="dropdown-menu__separator" />
-                    <div class="dropdown-menu__item" @click.stop="closeMenu">
-                        <span>PayPerCase</span>
-                    </div>
-                </div>
-            </div>
+                <component :is="item.icon" :size="14" />
+                {{ item.label }}
+            </button>
         </nav>
 
         <div class="top-bar__right">
             <div v-if="userName" class="user-chip">
                 <span class="user-chip__avatar">{{ avatarInitial }}</span>
                 <span class="user-chip__text">
-                    <span
-                        class="user-chip__name"
-                        :title="`${userName} (${userLogin})`"
-                        >{{ userName }}</span
-                    >
-                    <span class="user-chip__role">เจ้าหน้าที่</span>
+                    <span class="user-chip__name">{{ userName }}</span>
+                    <span class="user-chip__login">{{ userLogin }}</span>
                 </span>
+                <span class="user-chip__divider" aria-hidden="true" />
+                <button
+                    type="button"
+                    class="user-chip__logout"
+                    title="ออกจากระบบ"
+                    aria-label="ออกจากระบบ"
+                    @click="handleLogout"
+                >
+                    <LogOut :size="15" />
+                </button>
             </div>
-            <button
-                type="button"
-                class="top-bar__logout"
-                title="ออกจากระบบ"
-                aria-label="ออกจากระบบ"
-                @click="handleLogout"
-            >
-                <LogOut :size="14" />
-                <span>ออกจากระบบ</span>
-            </button>
         </div>
     </header>
-
-    <!-- Disclaimer Modal -->
-    <div
-        v-if="showDisclaimer"
-        class="modal-backdrop"
-        @click.self="closeDisclaimer"
-    >
-        <div
-            class="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="ข้อจำกัดความรับผิดชอบ"
-        >
-            <header class="modal__header">
-                <span>ข้อจำกัดความรับผิดชอบ</span>
-                <button class="modal__close-btn" @click="closeDisclaimer">
-                    <X :size="16" />
-                </button>
-            </header>
-            <div class="modal__body">
-                ผู้พัฒนาไม่รับผิดชอบต่อความเสียหายหรือการสูญเสียใด ๆ
-                ที่อาจเกิดขึ้นจากการใช้งานซอฟต์แวร์นี้
-            </div>
-            <footer class="modal__footer">
-                <button class="btn" @click="closeDisclaimer">ปิด</button>
-            </footer>
-        </div>
-    </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from "vue";
 import { useAppStore } from "@/stores/app";
-import { LogOut, X } from "lucide-vue-next";
+import {
+    ClipboardList,
+    LogOut,
+    Settings,
+    SlidersHorizontal,
+    Trash2,
+    Upload,
+} from "lucide-vue-next";
 
 const props = defineProps<{
     userName?: string;
     userLogin?: string;
 }>();
 
-type MenuEmitEvent =
-    | "open-connection"
-    | "open-settings"
-    | "show-safety"
-    | "reconnect"
-    | "disconnect"
-    | "exit";
-
 const emit = defineEmits<{
     "open-connection": [];
     "open-settings": [];
-    "show-safety": [];
-    reconnect: [];
-    disconnect: [];
-    exit: [];
     logout: [];
 }>();
 
 const store = useAppStore();
 const connected = computed(() => store.isConnected);
-const statusText = computed(() => store.statusText);
+const healthTitle = computed(() =>
+    connected.value
+        ? "เชื่อมต่อ HOSxP แล้ว · READ-ONLY"
+        : "ยังไม่ได้เชื่อมต่อ HOSxP",
+);
 
-const openMenu = ref<string | null>(null);
-const showDisclaimer = ref(false);
+const navItems = [
+    {
+        key: "data",
+        label: "บันทึกค่าตอบแทน",
+        title: "ข้อมูลผู้ป่วย · บันทึกค่าตอบแทน",
+        tone: "data",
+        icon: ClipboardList,
+    },
+    {
+        key: "pending",
+        label: "ส่งออกข้อมูล",
+        title: "ข้อมูลรอส่งออก · ตรวจสอบและส่งออก",
+        tone: "pending",
+        icon: Upload,
+    },
+    {
+        key: "delete",
+        label: "ลบข้อมูล",
+        title: "ลบข้อมูลย้อนหลัง",
+        tone: "danger",
+        icon: Trash2,
+    },
+] as const;
+
+const showAppMenu = ref(false);
 
 const avatarInitial = computed(() => {
-    const name = props.userName?.trim() || props.userLogin?.trim() || "";
+    const name = props.userLogin?.trim() || props.userName?.trim() || "";
     return Array.from(name)[0]?.toUpperCase() || "?";
 });
 
-function toggleMenu(name: string) {
-    openMenu.value = openMenu.value === name ? null : name;
+function toggleAppMenu() {
+    showAppMenu.value = !showAppMenu.value;
 }
 
-function closeMenu() {
-    openMenu.value = null;
+function closeAppMenu() {
+    showAppMenu.value = false;
 }
 
-function closeAndEmit(event: MenuEmitEvent) {
-    closeMenu();
-    switch (event) {
-        case "open-connection":
-            emit("open-connection");
-            break;
-        case "open-settings":
-            emit("open-settings");
-            break;
-        case "show-safety":
-            emit("show-safety");
-            break;
-        case "reconnect":
-            emit("reconnect");
-            break;
-        case "disconnect":
-            emit("disconnect");
-            break;
-        case "exit":
-            emit("exit");
-            break;
-    }
-}
-
-function openDisclaimer() {
-    closeMenu();
-    showDisclaimer.value = true;
-}
-
-function closeDisclaimer() {
-    showDisclaimer.value = false;
+function handleAppAction(action: "connection" | "settings") {
+    closeAppMenu();
+    if (action === "connection") emit("open-connection");
+    else if (action === "settings") emit("open-settings");
 }
 
 function handleLogout() {
-    closeMenu();
+    closeAppMenu();
     emit("logout");
 }
 
 function onClickOutside(e: MouseEvent) {
     const target = e.target as HTMLElement;
-    if (!target.closest(".menu-bar__item")) {
-        closeMenu();
+    if (!target.closest(".top-bar__brand-wrap")) {
+        closeAppMenu();
     }
 }
 
@@ -259,7 +193,7 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
 .top-bar {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 16px;
     height: 56px;
     padding: 0 18px;
     background: var(--bg-surface);
@@ -270,19 +204,32 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
 .top-bar__left {
     display: flex;
     align-items: center;
-    gap: 12px;
     min-width: 0;
+}
+
+.top-bar__brand-wrap {
+    position: relative;
 }
 
 .top-bar__brand {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 0;
-    border: none;
+    padding: 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 10px;
     background: transparent;
-    cursor: pointer;
     text-align: left;
+    cursor: pointer;
+    font-family: var(--font);
+    transition:
+        background 0.15s,
+        border-color 0.15s;
+}
+
+.top-bar__brand:hover {
+    border-color: var(--border);
+    background: var(--primary-soft-2);
 }
 
 .top-bar__brand img {
@@ -299,11 +246,36 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
     min-width: 0;
 }
 
+.top-bar__name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .top-bar__name {
     font-size: 15px;
     font-weight: 700;
     letter-spacing: -0.25px;
     color: var(--text-primary);
+}
+
+.top-bar__health-dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--text-gray);
+    box-shadow: 0 0 0 3px var(--border-light);
+}
+
+.top-bar__health-dot.is-online {
+    background: var(--success);
+    box-shadow: 0 0 0 3px var(--success-soft);
+}
+
+.top-bar__health-dot.is-offline {
+    background: var(--text-gray);
+    box-shadow: 0 0 0 3px var(--border-light);
 }
 
 .top-bar__sub {
@@ -315,74 +287,70 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
     color: var(--text-gray);
 }
 
-.top-bar__health {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 9px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg-surface-soft);
-    color: var(--text-muted);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
-    cursor: default;
-}
-
-.top-bar__health-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--text-gray);
-    flex-shrink: 0;
-}
-
-.top-bar__health.is-online .top-bar__health-dot {
-    background: var(--success);
-    box-shadow: 0 0 0 3px var(--success-soft);
-}
-
-.top-bar__health.is-offline .top-bar__health-dot {
-    background: var(--text-gray);
-    box-shadow: 0 0 0 3px var(--border-light);
+.top-bar__app-menu {
+    top: calc(100% + 8px);
+    left: 6px;
+    min-width: 218px;
 }
 
 .top-bar__nav {
     display: flex;
     align-items: center;
-    gap: 2px;
-    margin-left: 4px;
+    gap: 3px;
+    padding: 4px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--primary-soft-2);
 }
 
-.menu-bar__item {
-    position: relative;
-    padding: 7px 12px;
+.nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: none;
     border-radius: 999px;
-    color: var(--text-secondary);
-    font-size: 12.5px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
-    user-select: none;
     transition:
         background 0.15s,
-        color 0.15s;
+        color 0.15s,
+        box-shadow 0.15s;
 }
 
-.menu-bar__item:hover {
-    background: var(--primary-soft-2);
+.nav-pill:hover {
+    background: rgba(255, 255, 255, 0.7);
     color: var(--primary);
 }
 
-.menu-bar__item.active {
-    background: var(--primary-soft);
+.nav-pill.active {
+    background: var(--bg-surface);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(49, 16, 85, 0.13);
+}
+
+.nav-pill--data.active {
     color: var(--primary);
+}
+
+.nav-pill--pending.active {
+    color: #9a3412;
+}
+
+.nav-pill--danger.active {
+    color: var(--error);
 }
 
 .top-bar__right {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     margin-left: auto;
 }
 
@@ -391,7 +359,7 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
     align-items: center;
     gap: 8px;
     min-width: 0;
-    padding: 4px 12px 4px 4px;
+    padding: 4px 5px 4px 4px;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--bg-surface-soft);
@@ -427,120 +395,59 @@ onUnmounted(() => document.removeEventListener("click", onClickOutside));
     color: var(--text-primary);
 }
 
-.user-chip__role {
+.user-chip__login {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 9.5px;
     color: var(--text-gray);
 }
 
-.top-bar__logout {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 12px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
+.user-chip__divider {
+    width: 1px;
+    height: 20px;
+    flex-shrink: 0;
+    background: var(--border);
+}
+
+.user-chip__logout {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
     background: transparent;
-    color: var(--text-secondary);
-    font-family: var(--font);
-    font-size: 11.5px;
-    font-weight: 500;
+    color: var(--text-muted);
     cursor: pointer;
     transition:
         background 0.15s,
-        border-color 0.15s,
         color 0.15s;
 }
 
-.top-bar__logout:hover {
-    background: var(--primary-soft-2);
-    border-color: var(--secondary);
-    color: var(--primary);
+.user-chip__logout:hover {
+    background: var(--error-soft);
+    color: var(--error);
+}
+
+.dropdown-enter-active,
+.dropdown-leave-active {
+    transition:
+        opacity 0.14s ease,
+        transform 0.14s ease;
+}
+
+.dropdown-enter-from,
+.dropdown-leave-to {
+    opacity: 0;
+    transform: translateY(-3px);
 }
 
 @media (max-width: 1180px) {
     .top-bar__sub {
         display: none;
     }
-
-    .user-chip__role {
-        display: none;
-    }
-
-    .top-bar__logout span {
-        display: none;
-    }
-}
-
-/* Disclaimer modal */
-.modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(31, 22, 51, 0.38);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    z-index: 1000;
-}
-.modal {
-    background: var(--bg-surface);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-lg);
-    width: 420px;
-    max-width: calc(100% - 40px);
-    overflow: hidden;
-}
-.modal__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border);
-    font-weight: 600;
-    font-size: 15px;
-    color: var(--text-primary);
-}
-.modal__close-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: var(--text-gray);
-    padding: 6px;
-    border-radius: 999px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s;
-}
-.modal__close-btn:hover {
-    background: var(--primary-soft-2);
-    color: var(--primary);
-}
-.modal__body {
-    font-size: 13px;
-    color: var(--text-primary);
-    line-height: 1.7;
-    padding: 20px;
-}
-.modal__footer {
-    text-align: right;
-    padding: 12px 20px;
-    border-top: 1px solid var(--border);
-}
-.btn {
-    background: var(--primary);
-    color: #fff;
-    border: none;
-    padding: 7px 17px;
-    border-radius: 9999px;
-    cursor: pointer;
-    font-size: 13px;
-    font-family: var(--font);
-    transition: background 0.15s;
-}
-.btn:hover {
-    background: var(--primary-hover);
 }
 </style>

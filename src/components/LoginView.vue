@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  Loader2,
   LockKeyhole,
   Settings2,
 } from "lucide-vue-next";
@@ -58,6 +57,12 @@ async function handleSubmit() {
   }
 
   busy.value = true;
+
+  // Give the disabled/loading button a frame to paint before the IPC call.
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+
   try {
     await login(username.value.trim(), password.value);
     password.value = "";
@@ -119,7 +124,7 @@ onMounted(() => usernameInput.value?.focus());
           </div>
         </div>
 
-        <section class="login__card">
+        <section class="login__card" :aria-busy="busy">
           <header class="login__card-head">
             <div>
               <h2 class="login__card-title">เข้าสู่ระบบ</h2>
@@ -169,7 +174,6 @@ onMounted(() => usernameInput.value?.focus());
                 autocomplete="username"
                 autocapitalize="off"
                 spellcheck="false"
-                placeholder="ชื่อผู้ใช้ HOSxP"
                 :disabled="busy"
                 @input="clearError"
               />
@@ -183,7 +187,6 @@ onMounted(() => usernameInput.value?.focus());
                   class="login__input"
                   :type="showPassword ? 'text' : 'password'"
                   autocomplete="current-password"
-                  placeholder="รหัสผ่าน HOSxP"
                   :disabled="busy"
                   @input="clearError"
                 />
@@ -210,11 +213,11 @@ onMounted(() => usernameInput.value?.focus());
             <button
               type="submit"
               class="login__submit"
+              :class="{ 'is-busy': busy }"
               :disabled="busy || !configured"
             >
-              <Loader2 v-if="busy" :size="18" class="spin" />
-              <ArrowRight v-else :size="18" />
-              <span>{{ busy ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ" }}</span>
+              <ArrowRight :size="18" />
+              <span>เข้าสู่ระบบ</span>
             </button>
           </form>
         </section>
@@ -421,6 +424,7 @@ onMounted(() => usernameInput.value?.focus());
 }
 
 .login__card {
+  position: relative;
   padding: 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -562,10 +566,6 @@ onMounted(() => usernameInput.value?.focus());
     box-shadow 0.15s ease;
 }
 
-.login__input::placeholder {
-  color: var(--text-gray);
-}
-
 .login__input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(76, 29, 149, 0.12);
@@ -662,9 +662,14 @@ onMounted(() => usernameInput.value?.focus());
 }
 
 .login__submit:disabled {
-  background: #cec6df;
+  background: #ddd6ee;
+  color: #6f6685;
   box-shadow: none;
   cursor: not-allowed;
+}
+
+.login__submit.is-busy {
+  cursor: progress;
 }
 
 .login__foot {
@@ -672,10 +677,6 @@ onMounted(() => usernameInput.value?.focus());
   text-align: center;
   font-size: 10.5px;
   color: var(--text-gray);
-}
-
-.spin {
-  animation: spin 0.8s linear infinite;
 }
 
 .notice-enter-active,
@@ -715,12 +716,6 @@ onMounted(() => usernameInput.value?.focus());
   }
   50% {
     transform: translateY(-7px);
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -775,8 +770,7 @@ onMounted(() => usernameInput.value?.focus());
   .login__stage,
   .login__card-wrap,
   .login__aurora,
-  .login__art,
-  .spin {
+  .login__art {
     animation: none;
   }
 

@@ -11,21 +11,12 @@ import SettingsDialog from "@/components/dialog/SettingsDialog.vue";
 import LoginView from "@/components/LoginView.vue";
 import AppToast from "@/components/layout/AppToast.vue";
 import * as cmd from "@/composables/useCommands";
-import {
-    ClipboardList,
-    Upload,
-    Trash2,
-    Shield,
-    ShieldCheck,
-    X,
-} from "lucide-vue-next";
 
 const store = useAppStore();
 const { session, authChecked, bootstrap, logout } = useAuth();
 
 const showConnection = ref(false);
 const showSettings = ref(false);
-const showSafetyInfo = ref(false);
 const connectionConfigured = ref(false);
 
 async function refreshConnectionConfigured() {
@@ -60,6 +51,16 @@ onMounted(async () => {
     await bootstrap();
     if (session.value) {
         await syncConnectionState();
+    } else if (connectionConfigured.value) {
+        // Warm the HOSxP pool while the user is typing their credentials.
+        void cmd
+            .autoConnect()
+            .then((result) => {
+                if (result.ok) {
+                    store.setConnected("", result.message);
+                }
+            })
+            .catch(() => {});
     }
 });
 
@@ -74,7 +75,6 @@ async function handleLogout() {
     store.setDisconnected();
     showConnection.value = false;
     showSettings.value = false;
-    showSafetyInfo.value = false;
     await refreshConnectionConfigured();
 }
 
@@ -84,31 +84,6 @@ function handleConnectionClose() {
     if (session.value) void syncConnectionState();
 }
 
-async function handleMenuEvent(event: string) {
-    if (event === "open-connection") showConnection.value = true;
-    else if (event === "open-settings") showSettings.value = true;
-    else if (event === "show-safety") showSafetyInfo.value = true;
-    else if (event === "reconnect") {
-        try {
-            const result = await cmd.autoConnect();
-            if (result.ok) {
-                store.setConnected("", result.message);
-            } else {
-                showConnection.value = true;
-            }
-        } catch {
-            showConnection.value = true;
-        }
-    } else if (event === "disconnect") {
-        try {
-            await cmd.disconnectHosxp();
-            store.setDisconnected();
-        } catch {}
-    } else if (event === "exit") {
-        const { exit } = await import("@tauri-apps/plugin-process");
-        await exit(0);
-    }
-}
 </script>
 
 <template>
@@ -128,112 +103,22 @@ async function handleMenuEvent(event: string) {
         <AppMenuBar
             :user-name="session.displayName"
             :user-login="session.loginName"
-            @open-connection="handleMenuEvent('open-connection')"
-            @open-settings="handleMenuEvent('open-settings')"
-            @show-safety="handleMenuEvent('show-safety')"
-            @reconnect="handleMenuEvent('reconnect')"
-            @disconnect="handleMenuEvent('disconnect')"
-            @exit="handleMenuEvent('exit')"
+            @open-connection="showConnection = true"
+            @open-settings="showSettings = true"
             @logout="handleLogout"
         />
 
-        <!-- Command bar -->
-        <div class="tab-bar">
-            <div class="tab-group" role="tablist" aria-label="เมนูหลัก">
-                <button
-                    class="tab-btn"
-                    :class="{ active: store.activeTab === 'data' }"
-                    @click="store.activeTab = 'data'"
-                >
-                    <ClipboardList :size="14" />
-                    ข้อมูลผู้ป่วย
-                </button>
-                <button
-                    class="tab-btn"
-                    :class="{ active: store.activeTab === 'pending' }"
-                    @click="store.activeTab = 'pending'"
-                >
-                    <Upload :size="14" />
-                    ข้อมูลรอส่งออก
-                </button>
-                <button
-                    class="tab-btn"
-                    :class="{ active: store.activeTab === 'delete' }"
-                    @click="store.activeTab = 'delete'"
-                >
-                    <Trash2 :size="14" />
-                    ลบข้อมูล
-                </button>
-            </div>
-            <span class="flex-1" />
-            <span class="tab-badge">
-                <ShieldCheck :size="13" />
-                HOSxP READ-ONLY
-            </span>
-        </div>
-
-        <!-- Main panel — wrapper divs keep components alive so dates & filters are preserved -->
-        <div class="main-panel">
-            <div class="tab-pane" v-show="store.activeTab === 'data'">
-                <DataViewTab />
-            </div>
-            <div class="tab-pane" v-show="store.activeTab === 'pending'">
-                <PendingExportTab />
-            </div>
-            <div class="tab-pane" v-show="store.activeTab === 'delete'">
-                <DeleteDataTab />
-            </div>
-        </div>
-
-        <!-- Safety info modal -->
-        <div
-            v-if="showSafetyInfo"
-            class="modal-overlay"
-            @click.self="showSafetyInfo = false"
-        >
-            <div class="modal" style="max-width: 620px">
-                <div class="modal__header">
-                    <span class="modal__title">
-                        <Shield :size="16" />
-                        ความปลอดภัยของฐานข้อมูล HOSxP
-                    </span>
-                    <button
-                        class="modal__close"
-                        @click="showSafetyInfo = false"
-                    >
-                        <X :size="16" />
-                    </button>
+        <div class="workspace">
+            <!-- Wrapper divs keep components alive so dates & filters are preserved -->
+            <div class="main-panel">
+                <div class="tab-pane" v-show="store.activeTab === 'data'">
+                    <DataViewTab />
                 </div>
-                <div
-                    class="modal__body"
-                    style="font-size: 13px; line-height: 1.8"
-                >
-                    <p>
-                        <strong
-                            >โปรแกรม PayPerCase อ่านข้อมูลจาก HOSxP แบบ
-                            READ-ONLY เท่านั้น</strong
-                        >
-                    </p>
-                    <ul style="margin-top: 10px; padding-left: 20px">
-                        <li>
-                            ไม่มีการ INSERT, UPDATE หรือ DELETE ข้อมูลใดๆ ใน
-                            HOSxP
-                        </li>
-                        <li>ใช้เพียง SELECT เพื่อดึงข้อมูลมาแสดงผลเท่านั้น</li>
-                        <li>
-                            ข้อมูลที่บันทึกทั้งหมดจะถูกเก็บในฐานข้อมูลของโปรแกรมนี้แยกต่างหาก
-                            (paypercase.db)
-                        </li>
-                        <li>ไม่กระทบต่อการทำงานของ HOSxP แต่อย่างใด</li>
-                    </ul>
+                <div class="tab-pane" v-show="store.activeTab === 'pending'">
+                    <PendingExportTab />
                 </div>
-                <div class="modal__footer">
-                    <button
-                        class="btn btn-primary"
-                        @click="showSafetyInfo = false"
-                    >
-                        รับทราบ
-                    </button>
+                <div class="tab-pane" v-show="store.activeTab === 'delete'">
+                    <DeleteDataTab />
                 </div>
             </div>
         </div>
@@ -319,86 +204,26 @@ body,
     background: var(--bg-main);
 }
 
-/* ── Command / tab bar ─────────────────────────────────────────────────── */
-.tab-bar {
+/* ── Workspace ─────────────────────────────────────────────────────────── */
+.workspace {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border);
-    padding: 10px 16px;
-    flex-shrink: 0;
-}
-
-.tab-group {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    padding: 4px;
-    background: var(--primary-soft-2);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-}
-
-.tab-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 16px;
-    border: none;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-    font-family: var(--font);
-    font-size: 12.5px;
-    font-weight: 500;
-    white-space: nowrap;
-    border-radius: 999px;
-    transition:
-        background 0.15s,
-        color 0.15s,
-        box-shadow 0.15s;
-}
-
-.tab-btn:hover {
-    color: var(--primary);
-    background: rgba(255, 255, 255, 0.7);
-}
-
-.tab-btn.active {
-    background: var(--bg-surface);
-    color: var(--primary);
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(49, 16, 85, 0.13);
-}
-
-.tab-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 11px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg-surface-soft);
-    color: var(--primary);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-    white-space: nowrap;
-}
-
-/* ── Main Panel ────────────────────────────────────────────────────────── */
-.main-panel {
+    flex-direction: column;
     flex: 1;
+    min-height: 0;
+    padding: 12px 14px 14px;
     overflow: hidden;
-    padding: 14px 16px 16px;
     background:
-        radial-gradient(800px 500px at 90% -10%, rgba(124, 58, 237, 0.07), transparent 60%),
-        radial-gradient(600px 400px at 5% 110%, rgba(255, 171, 145, 0.09), transparent 62%),
+        radial-gradient(800px 500px at 92% -10%, rgba(124, 58, 237, 0.07), transparent 60%),
+        radial-gradient(600px 400px at 4% 108%, rgba(255, 171, 145, 0.09), transparent 62%),
         var(--bg-main);
 }
 
-/* Each tab-pane wrapper fills the entire panel height */
+.main-panel {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
 .tab-pane {
     height: 100%;
     overflow: hidden;
@@ -407,4 +232,5 @@ body,
     border-radius: 16px;
     box-shadow: var(--shadow);
 }
+
 </style>

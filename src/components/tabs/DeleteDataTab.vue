@@ -1,95 +1,113 @@
 <template>
-    <div class="flex-col h-full" style="gap: 16px; padding: 16px">
-        <!-- Delete by date range -->
-        <div class="group-box">
-            <span class="group-box__title">ลบข้อมูลตามช่วงวันที่</span>
-            <div style="padding-top: 12px">
-                <div
-                    class="flex items-center gap-12 mb-12"
-                    style="flex-wrap: wrap"
-                >
-                    <span class="nowrap">วันที่เริ่มต้น :</span>
+    <div class="tab-content tab-content--scroll">
+        <div class="toolbar-card">
+            <div class="filter-bar">
+                <div class="command-intro">
+                    <span class="command-icon command-icon--danger">
+                        <Trash2 :size="17" />
+                    </span>
+                    <span class="command-copy">
+                        <span class="command-title">ลบข้อมูล</span>
+                        <span class="command-sub"
+                            >เลือกช่วงวันที่และตรวจสอบก่อนลบ</span
+                        >
+                    </span>
+                </div>
+                <span class="command-divider" />
+
+                <label class="filter-field">
+                    <span class="filter-field__label">วันที่เริ่มต้น</span>
                     <CalendarPicker v-model="dateFrom" />
-                    <span class="nowrap">วันที่สิ้นสุด :</span>
+                </label>
+                <label class="filter-field">
+                    <span class="filter-field__label">วันที่สิ้นสุด</span>
                     <CalendarPicker v-model="dateTo" />
-                </div>
+                </label>
 
-                <div
-                    v-if="rangeInfo"
-                    class="alert"
-                    :class="
-                        rangeInfo.type === 'info'
-                            ? 'alert-info'
-                            : 'alert-warning'
-                    "
-                    style="margin-bottom: 10px"
-                >
-                    {{ rangeInfo.text }}
-                </div>
+                <span class="toolbar-spacer" />
 
-                <div class="flex items-center gap-8">
+                <div class="toolbar-actions">
                     <button class="btn btn-secondary" @click="previewRange">
-                        <Search :size="14" /> ดูรายการที่จะลบ
+                        <Search :size="14" />
+                        ดูรายการที่จะลบ
                     </button>
                     <button
                         class="btn btn-danger"
                         :disabled="previewRows.length === 0"
                         @click="deleteRange"
                     >
-                        <Trash2 :size="14" /> ลบข้อมูลในช่วงวันที่เลือก
+                        <Trash2 :size="14" />
+                        ลบข้อมูล
+                        <span v-if="previewRows.length > 0">
+                            ({{ previewRows.length }})
+                        </span>
                     </button>
                 </div>
+            </div>
 
-                <!-- Preview table -->
-                <div
-                    v-if="previewRows.length > 0"
-                    class="table-wrapper"
-                    style="max-height: 200px; margin-top: 12px"
-                >
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>วันที่</th>
-                                <th>VN</th>
-                                <th>HN</th>
-                                <th>ชื่อ-นามสกุล</th>
-                                <th>ผู้ให้บริการ</th>
-                                <th>ค่าตอบแทน (฿)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(r, i) in previewRows" :key="r.id">
-                                <td>{{ i + 1 }}</td>
-                                <td>{{ r.visit_date }}</td>
-                                <td>{{ r.vn }}</td>
-                                <td>{{ r.hn }}</td>
-                                <td>{{ r.first_name }} {{ r.last_name }}</td>
-                                <td>{{ r.therapist }}</td>
-                                <td style="text-align: right">
-                                    {{ r.payout_amount.toFixed(2) }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div
+                v-if="rangeInfo"
+                class="alert"
+                :class="
+                    rangeInfo.type === 'info'
+                        ? 'alert-info'
+                        : 'alert-warning'
+                "
+                style="margin: 12px 0 0"
+            >
+                {{ rangeInfo.text }}
+            </div>
+
+            <div
+                v-if="previewRows.length > 0"
+                class="table-wrapper"
+                style="max-height: 220px; margin-top: 12px"
+            >
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>วันที่</th>
+                            <th>VN</th>
+                            <th>HN</th>
+                            <th>ชื่อ-นามสกุล</th>
+                            <th>ผู้ให้บริการ</th>
+                            <th>ค่าตอบแทน (฿)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(r, i) in previewRows" :key="r.id">
+                            <td>{{ i + 1 }}</td>
+                            <td>{{ r.visit_date }}</td>
+                            <td>{{ r.vn }}</td>
+                            <td>{{ r.hn }}</td>
+                            <td>{{ r.first_name }} {{ r.last_name }}</td>
+                            <td>{{ r.therapist }}</td>
+                            <td style="text-align: right">
+                                {{ r.payout_amount.toFixed(2) }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
-        <!-- Alert -->
         <div v-if="error" class="alert alert-error">
             <AlertTriangle :size="14" /> {{ error }}
         </div>
 
-        <!-- Monthly stats -->
-        <div class="group-box flex-col" style="flex: 1; min-height: 0">
-            <span class="group-box__title">สถิติรายเดือน</span>
-            <div class="flex items-center gap-8 mb-8" style="padding-top: 12px">
+        <div
+            class="toolbar-card"
+            style="flex: 1; min-height: 260px; display: flex; flex-direction: column"
+        >
+            <div class="section-heading">
+                สถิติรายเดือน
+                <span class="toolbar-spacer" />
                 <button class="btn btn-secondary btn-sm" @click="loadStats">
-                    <RefreshCw :size="14" /> รีเฟรช
+                    <RefreshCw :size="13" /> รีเฟรช
                 </button>
             </div>
-            <div class="table-wrapper flex-1 overflow-auto">
+            <div class="table-wrapper flex-1 overflow-auto" style="margin-top: 10px">
                 <table class="data-table">
                     <thead>
                         <tr>
@@ -123,23 +141,24 @@
                             <td
                                 style="
                                     text-align: right;
-                                    font-weight: bold;
-                                    color: var(--highlight);
+                                    font-weight: 600;
+                                    color: var(--primary);
                                 "
                             >
                                 {{ s.total_payout.toFixed(2) }}
                             </td>
                         </tr>
                         <tr v-if="stats.length === 0">
-                            <td
-                                colspan="4"
-                                style="
-                                    text-align: center;
-                                    padding: 24px;
-                                    color: var(--text-gray);
-                                "
-                            >
-                                ไม่มีข้อมูล
+                            <td colspan="4">
+                                <div class="empty-state">
+                                    <span class="empty-state__title">
+                                        ยังไม่มีข้อมูลสถิติ
+                                    </span>
+                                    <span class="empty-state__text">
+                                        เมื่อมีการบันทึกค่าตอบแทน
+                                        สถิติรายเดือนจะแสดงที่นี่
+                                    </span>
+                                </div>
                             </td>
                         </tr>
                     </tbody>

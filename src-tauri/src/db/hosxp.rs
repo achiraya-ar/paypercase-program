@@ -28,6 +28,15 @@ pub fn create_pool(settings: &HosxpSettings) -> Result<Pool, String> {
     Pool::new(Opts::from(opts)).map_err(|e| format!("ไม่สามารถสร้าง connection pool: {}", e))
 }
 
+/// ตรวจสอบว่า pool ยังใช้งานได้
+pub fn ping(pool: &Pool) -> Result<(), String> {
+    let mut conn = pool
+        .get_conn()
+        .map_err(|e| format!("เชื่อมต่อ HOSxP ไม่สำเร็จ: {}", e))?;
+    conn.query_drop("SELECT 1")
+        .map_err(|e| format!("เชื่อมต่อ HOSxP ไม่สำเร็จ: {}", e))
+}
+
 /// ทดสอบการเชื่อมต่อ HOSxP
 pub fn test_connection(settings: &HosxpSettings) -> ConnectionTestResult {
     match create_pool(settings) {
