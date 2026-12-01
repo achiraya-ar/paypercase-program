@@ -6,3 +6,4 @@ pub mod delete;
 pub mod pending;
 pub mod pool;
 pub mod settings;
+pub mod transfer;

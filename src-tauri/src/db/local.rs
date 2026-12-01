@@ -549,6 +549,233 @@ pub fn delete_payout_option(conn: &Connection, id: i64) -> SqliteResult<()> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+//  Settings Import / Export (JSON)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// รวบรวมการตั้งค่าปัจจุบันทั้งหมดเพื่อส่งออกเป็นไฟล์ JSON
+/// (ไม่รวมข้อมูลผู้ป่วย / pending_export)
+pub fn build_settings_bundle(
+    conn: &Connection,
+    include_password: bool,
+) -> SqliteResult<SettingsBundle> {
+    let pttypes = get_all_pttypes(conn)?
+        .into_iter()
+        .map(|row| PttypeExport {
+            pttype: row.pttype,
+            name: row.name,
+            pcode: row.pcode,
+            hipdata_code: row.hipdata_code,
+            short_name: row.short_name,
+        })
+        .collect();
+
+    let procedures = get_all_procedures(conn)?
+        .into_iter()
+        .map(|row| ProcedureExport {
+            icode: row.icode,
+            name: row.name,
+            short_name: row.short_name,
+        })
+        .collect();
+
+    let drugs = get_all_drugs(conn)?
+        .into_iter()
+        .map(|row| DrugExport {
+            icode: row.icode,
+            name: row.name,
+            short_name: row.short_name,
+        })
+        .collect();
+
+    let providers = get_all_providers(conn)?
+        .into_iter()
+        .map(|row| ProviderExport {
+            health_med_provider_id: row.health_med_provider_id,
+            full_name: row.full_name,
+            short_name: row.short_name,
+        })
+        .collect();
+
+    let payout_options = get_payout_options(conn)?
+        .into_iter()
+        .map(|row| PayoutExport {
+            amount: row.amount,
+            label: row.label,
+        })
+        .collect();
+
+    let settings = get_hosxp_settings(conn)?;
+    let connection = if settings.host.trim().is_empty()
+        && settings.username.trim().is_empty()
+        && settings.database_name.trim().is_empty()
+    {
+        None
+    } else {
+        Some(HosxpConnectionExport {
+            host: settings.host,
+            port: settings.port,
+            database_name: settings.database_name,
+            username: settings.username,
+            password: if include_password && !settings.password.is_empty() {
+                Some(settings.password)
+            } else {
+                None
+            },
+        })
+    };
+
+    Ok(SettingsBundle {
+        app: Some("PayPerCase".to_string()),
+        version: Some(1),
+        exported_at: chrono::Local::now().to_rfc3339(),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        hosxp_connection: connection,
+        pttypes,
+        procedures,
+        drugs,
+        providers,
+        payout_options,
+    })
+}
+
+/// นำเข้าการตั้งค่าจาก bundle ลงฐานข้อมูล
+///
+/// - `replace = true`  → ล้างการตั้งค่าเดิมทั้งหมดก่อนนำเข้า
+/// - `replace = false` → รวมกับของเดิม (upsert ตาม key ของแต่ละตาราง)
+///
+/// ข้อมูลผู้ป่วยและ pending_export จะไม่ถูกแตะต้อง
+pub fn import_settings_bundle(
+    conn: &mut Connection,
+    bundle: &SettingsBundle,
+    replace: bool,
+) -> Result<ImportSummary, String> {
+    let mut summary = ImportSummary::default();
+
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+
+        if replace {
+            tx.execute_batch(
+                "DELETE FROM configured_pttypes;
+                 DELETE FROM configured_procedures;
+                 DELETE FROM configured_drugs;
+                 DELETE FROM configured_providers;
+                 DELETE FROM payout_options;",
+            )
+            .map_err(|e| e.to_string())?;
+        }
+
+        for item in &bundle.pttypes {
+            let updated = if replace {
+                0
+            } else {
+                // merge: ยึดรหัส pttype เป็นตัวระบุ — มีอยู่แล้วให้อัปเดตชื่อ/รหัส
+                tx.execute(
+                    "UPDATE configured_pttypes
+                     SET name = ?2, pcode = ?3, hipdata_code = ?4, short_name = ?5
+                     WHERE pttype = ?1",
+                    params![
+                        item.pttype,
+                        item.name,
+                        item.pcode,
+                        item.hipdata_code,
+                        item.short_name
+                    ],
+                )
+                .map_err(|e| e.to_string())?
+            };
+
+            if updated == 0 {
+                save_pttype(
+                    &tx,
+                    &item.pttype,
+                    &item.name,
+                    &item.pcode,
+                    &item.hipdata_code,
+                    &item.short_name,
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            summary.pttypes += 1;
+        }
+
+        for item in &bundle.procedures {
+            save_procedure(&tx, &item.icode, &item.name, &item.short_name)
+                .map_err(|e| e.to_string())?;
+            summary.procedures += 1;
+        }
+
+        for item in &bundle.drugs {
+            save_drug(&tx, &item.icode, &item.name, &item.short_name)
+                .map_err(|e| e.to_string())?;
+            summary.drugs += 1;
+        }
+
+        for item in &bundle.providers {
+            save_provider(
+                &tx,
+                item.health_med_provider_id,
+                &item.full_name,
+                &item.short_name,
+            )
+            .map_err(|e| e.to_string())?;
+            summary.providers += 1;
+        }
+
+        for item in &bundle.payout_options {
+            if !replace {
+                let exists: bool = tx
+                    .query_row(
+                        "SELECT EXISTS(
+                            SELECT 1 FROM payout_options WHERE amount = ?1 AND label = ?2
+                         )",
+                        params![item.amount, item.label],
+                        |row| row.get(0),
+                    )
+                    .map_err(|e| e.to_string())?;
+                if exists {
+                    continue;
+                }
+            }
+
+            add_payout_option(&tx, item.amount, &item.label).map_err(|e| e.to_string())?;
+            summary.payout_options += 1;
+        }
+
+        tx.commit().map_err(|e| e.to_string())?;
+    }
+
+    if let Some(connection) = &bundle.hosxp_connection {
+        if !connection.host.trim().is_empty() || !connection.username.trim().is_empty() {
+            // ถ้าไฟล์ไม่มีรหัสผ่าน ให้ใช้รหัสผ่านเดิมเฉพาะเมื่อ host/user ตรงกัน
+            let password = match &connection.password {
+                Some(password) => password.clone(),
+                None => {
+                    let existing = get_hosxp_settings(conn).map_err(|e| e.to_string())?;
+                    if existing.host == connection.host && existing.username == connection.username {
+                        existing.password
+                    } else {
+                        String::new()
+                    }
+                }
+            };
+
+            let settings = HosxpSettings {
+                host: connection.host.clone(),
+                port: connection.port,
+                database_name: connection.database_name.clone(),
+                username: connection.username.clone(),
+                password,
+            };
+            save_hosxp_settings(conn, &settings).map_err(|e| e.to_string())?;
+            summary.connection_imported = true;
+        }
+    }
+
+    Ok(summary)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 //  Pending Export
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1221,5 +1448,198 @@ mod tests {
             assert_eq!(p.vn, a.vn);
             assert_eq!(p.visit_date, a.visit_date);
         }
+    }
+
+    // ── settings import / export ────────────────────────────────────────
+
+    fn sample_bundle() -> SettingsBundle {
+        SettingsBundle {
+            app: Some("PayPerCase".to_string()),
+            version: Some(1),
+            exported_at: String::new(),
+            app_version: "test".to_string(),
+            hosxp_connection: Some(HosxpConnectionExport {
+                host: "192.168.1.50".to_string(),
+                port: 3307,
+                database_name: "hosxp".to_string(),
+                username: "admin".to_string(),
+                password: Some("secret".to_string()),
+            }),
+            pttypes: vec![PttypeExport {
+                pttype: "03".to_string(),
+                name: "บัตรทอง".to_string(),
+                pcode: "AI".to_string(),
+                hipdata_code: "UCS".to_string(),
+                short_name: "บัตรทอง".to_string(),
+            }],
+            procedures: vec![ProcedureExport {
+                icode: "IC001".to_string(),
+                name: "นวดแผนไทย".to_string(),
+                short_name: "นวด".to_string(),
+            }],
+            drugs: vec![DrugExport {
+                icode: "D001".to_string(),
+                name: "ขิง".to_string(),
+                short_name: "ขิง".to_string(),
+            }],
+            providers: vec![ProviderExport {
+                health_med_provider_id: 101,
+                full_name: "นางสมศรี ใจดี".to_string(),
+                short_name: "สมศรี".to_string(),
+            }],
+            payout_options: vec![PayoutExport {
+                amount: 125.0,
+                label: "ค่าตอบแทน 125 บาท".to_string(),
+            }],
+        }
+    }
+
+    #[test]
+    fn test_build_settings_bundle_includes_password() {
+        let conn = setup();
+        save_hosxp_settings(
+            &conn,
+            &HosxpSettings {
+                host: "10.0.0.5".to_string(),
+                port: 3306,
+                database_name: "hos".to_string(),
+                username: "user".to_string(),
+                password: "pass123".to_string(),
+            },
+        )
+        .unwrap();
+
+        let bundle = build_settings_bundle(&conn, true).unwrap();
+
+        assert_eq!(bundle.app.as_deref(), Some("PayPerCase"));
+        assert_eq!(bundle.version, Some(1));
+        assert!(!bundle.pttypes.is_empty());
+        assert!(!bundle.payout_options.is_empty());
+
+        let connection = bundle.hosxp_connection.expect("connection settings");
+        assert_eq!(connection.host, "10.0.0.5");
+        assert_eq!(connection.password.as_deref(), Some("pass123"));
+    }
+
+    #[test]
+    fn test_build_settings_bundle_excludes_password() {
+        let conn = setup();
+        save_hosxp_settings(
+            &conn,
+            &HosxpSettings {
+                host: "10.0.0.5".to_string(),
+                port: 3306,
+                database_name: "hos".to_string(),
+                username: "user".to_string(),
+                password: "pass123".to_string(),
+            },
+        )
+        .unwrap();
+
+        let bundle = build_settings_bundle(&conn, false).unwrap();
+        let connection = bundle.hosxp_connection.expect("connection settings");
+        assert!(connection.password.is_none());
+    }
+
+    #[test]
+    fn test_import_settings_bundle_replace() {
+        let mut conn = setup();
+        upsert_pending_export(&conn, &make_pending("2024-06-15", "VN001")).unwrap();
+
+        let summary = import_settings_bundle(&mut conn, &sample_bundle(), true).unwrap();
+
+        assert_eq!(summary.pttypes, 1);
+        assert_eq!(summary.procedures, 1);
+        assert_eq!(summary.drugs, 1);
+        assert_eq!(summary.providers, 1);
+        assert_eq!(summary.payout_options, 1);
+        assert!(summary.connection_imported);
+
+        // ค่า default เดิมถูกแทนที่ด้วยข้อมูลจากไฟล์
+        let pttypes = get_all_pttypes(&conn).unwrap();
+        assert_eq!(pttypes.len(), 1);
+        assert_eq!(pttypes[0].hipdata_code, "UCS");
+
+        let payouts = get_payout_options(&conn).unwrap();
+        assert_eq!(payouts.len(), 1);
+        assert!((payouts[0].amount - 125.0).abs() < f64::EPSILON);
+
+        let settings = get_hosxp_settings(&conn).unwrap();
+        assert_eq!(settings.host, "192.168.1.50");
+        assert_eq!(settings.port, 3307);
+        assert_eq!(settings.password, "secret");
+
+        // ข้อมูลผู้ป่วยต้องไม่ถูกแตะต้อง
+        let pending = get_pending_export(&conn, "2024-06-01", "2024-06-30").unwrap();
+        assert_eq!(pending.len(), 1);
+    }
+
+    #[test]
+    fn test_import_settings_bundle_merge_does_not_duplicate() {
+        let mut conn = setup_without_seeded_config();
+        let bundle = sample_bundle();
+
+        import_settings_bundle(&mut conn, &bundle, false).unwrap();
+        import_settings_bundle(&mut conn, &bundle, false).unwrap();
+
+        assert_eq!(get_all_pttypes(&conn).unwrap().len(), 1);
+        assert_eq!(get_all_procedures(&conn).unwrap().len(), 1);
+        assert_eq!(get_all_drugs(&conn).unwrap().len(), 1);
+        assert_eq!(get_all_providers(&conn).unwrap().len(), 1);
+        assert_eq!(get_payout_options(&conn).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn test_import_settings_bundle_merge_updates_pttype() {
+        let mut conn = setup_without_seeded_config();
+        let mut bundle = sample_bundle();
+
+        import_settings_bundle(&mut conn, &bundle, false).unwrap();
+
+        bundle.pttypes[0].short_name = "บัตรทอง(ใหม่)".to_string();
+        import_settings_bundle(&mut conn, &bundle, false).unwrap();
+
+        let pttypes = get_all_pttypes(&conn).unwrap();
+        assert_eq!(pttypes.len(), 1);
+        assert_eq!(pttypes[0].short_name, "บัตรทอง(ใหม่)");
+    }
+
+    #[test]
+    fn test_import_settings_bundle_merge_updates_procedure() {
+        let mut conn = setup_without_seeded_config();
+        let mut bundle = sample_bundle();
+
+        import_settings_bundle(&mut conn, &bundle, false).unwrap();
+
+        bundle.procedures[0].name = "นวดแผนไทยประยุกต์".to_string();
+        import_settings_bundle(&mut conn, &bundle, false).unwrap();
+
+        let procedures = get_all_procedures(&conn).unwrap();
+        assert_eq!(procedures.len(), 1);
+        assert_eq!(procedures[0].name, "นวดแผนไทยประยุกต์");
+    }
+
+    #[test]
+    fn test_import_settings_preserves_password_when_omitted() {
+        let mut conn = setup();
+        save_hosxp_settings(
+            &conn,
+            &HosxpSettings {
+                host: "192.168.1.50".to_string(),
+                port: 3307,
+                database_name: "hosxp".to_string(),
+                username: "admin".to_string(),
+                password: "existing-secret".to_string(),
+            },
+        )
+        .unwrap();
+
+        let mut bundle = sample_bundle();
+        bundle.hosxp_connection.as_mut().unwrap().password = None;
+
+        import_settings_bundle(&mut conn, &bundle, true).unwrap();
+
+        let settings = get_hosxp_settings(&conn).unwrap();
+        assert_eq!(settings.password, "existing-secret");
     }
 }

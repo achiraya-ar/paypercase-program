@@ -1,6 +1,6 @@
 [package]
 name = "paypercase-program"
-version = "5.26.1025"
+version = "5.26.1201"
 description = "PayPerCase — ระบบจัดการค่าตอบแทนพนักงานนวดแผนไทย"
 authors = ["PayPerCase"]
 edition = "2021"

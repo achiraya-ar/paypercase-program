@@ -17,6 +17,9 @@ import type {
   PttypeLookup,
   ItemLookup,
   ProviderLookup,
+  ExportSummary,
+  ImportSummary,
+  SettingsImportMode,
 } from '@/types'
 
 // ── Authentication ───────────────────────────────────────────────────────
@@ -113,6 +116,13 @@ export const addPayoutOption = (amount: number, label: string) =>
 
 export const deletePayoutOption = (id: number) =>
   invoke<void>('delete_payout_option', { id })
+
+// ── Settings Import / Export ──────────────────────────────────────────────
+export const exportSettingsJson = (filePath: string, includePassword: boolean) =>
+  invoke<ExportSummary>('export_settings_json', { filePath, includePassword })
+
+export const importSettingsJson = (filePath: string, mode: SettingsImportMode) =>
+  invoke<ImportSummary>('import_settings_json', { filePath, mode })
 
 // ── Patient Data ──────────────────────────────────────────────────────────
 export const fetchPatientData = (date: string) =>

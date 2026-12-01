@@ -74,6 +74,9 @@ pub fn run() {
             commands::settings::get_payout_options,
             commands::settings::add_payout_option,
             commands::settings::delete_payout_option,
+            // Settings — Import / Export
+            commands::transfer::export_settings_json,
+            commands::transfer::import_settings_json,
             // Data View
             commands::data::fetch_patient_data,
             commands::data::get_locked_vns,

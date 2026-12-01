@@ -57,6 +57,28 @@ export interface PayoutOption {
   label: string
 }
 
+export interface ExportSummary {
+  path: string
+  pttypes: number
+  procedures: number
+  drugs: number
+  providers: number
+  payout_options: number
+  connection_included: boolean
+  password_included: boolean
+}
+
+export interface ImportSummary {
+  pttypes: number
+  procedures: number
+  drugs: number
+  providers: number
+  payout_options: number
+  connection_imported: boolean
+}
+
+export type SettingsImportMode = 'replace' | 'merge'
+
 export interface PatientRow {
   vn: string
   cid: string

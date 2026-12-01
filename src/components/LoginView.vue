@@ -7,6 +7,7 @@ import {
   EyeOff,
   LockKeyhole,
   Settings2,
+  Upload,
 } from "lucide-vue-next";
 import { useAuth } from "@/composables/useAuth";
 
@@ -16,6 +17,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openSettings: [];
+  openImport: [];
 }>();
 
 const { login } = useAuth();
@@ -159,6 +161,14 @@ onMounted(() => usernameInput.value?.focus());
               >
                 <Settings2 :size="13" />
                 ตั้งค่าการเชื่อมต่อ
+              </button>
+              <button
+                type="button"
+                class="login__notice-action"
+                @click="emit('openImport')"
+              >
+                <Upload :size="13" />
+                นำเข้าไฟล์ตั้งค่าจากเครื่องเดิม
               </button>
             </div>
           </Transition>

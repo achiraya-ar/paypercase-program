@@ -8,6 +8,7 @@ import PendingExportTab from "@/components/tabs/PendingExportTab.vue";
 import DeleteDataTab from "@/components/tabs/DeleteDataTab.vue";
 import ConnectionDialog from "@/components/dialog/ConnectionDialog.vue";
 import SettingsDialog from "@/components/dialog/SettingsDialog.vue";
+import ImportSettingsDialog from "@/components/dialog/ImportSettingsDialog.vue";
 import LoginView from "@/components/LoginView.vue";
 import AppToast from "@/components/layout/AppToast.vue";
 import * as cmd from "@/composables/useCommands";
@@ -17,6 +18,7 @@ const { session, authChecked, bootstrap, logout } = useAuth();
 
 const showConnection = ref(false);
 const showSettings = ref(false);
+const showImport = ref(false);
 const connectionConfigured = ref(false);
 
 async function refreshConnectionConfigured() {
@@ -84,6 +86,16 @@ function handleConnectionClose() {
     if (session.value) void syncConnectionState();
 }
 
+function handleImportClose() {
+    showImport.value = false;
+    void refreshConnectionConfigured();
+}
+
+function handleSettingsImported() {
+    void refreshConnectionConfigured();
+    if (session.value) void syncConnectionState();
+}
+
 </script>
 
 <template>
@@ -96,6 +108,7 @@ function handleConnectionClose() {
         v-else-if="!session"
         :configured="connectionConfigured"
         @open-settings="showConnection = true"
+        @open-import="showImport = true"
     />
 
     <div v-else class="app-layout">
@@ -128,6 +141,11 @@ function handleConnectionClose() {
     </div>
 
     <!-- Dialogs shared between the login screen and the main app -->
+    <ImportSettingsDialog
+        v-if="showImport"
+        @close="handleImportClose"
+        @imported="handleSettingsImported"
+    />
     <ConnectionDialog v-if="showConnection" @close="handleConnectionClose" />
     <SettingsDialog
         v-if="showSettings && session"

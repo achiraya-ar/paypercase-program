@@ -44,6 +44,7 @@
                     <DrugTab v-else-if="activeSubTab === 'drug'" />
                     <ProviderTab v-else-if="activeSubTab === 'provider'" />
                     <PayoutTab v-else-if="activeSubTab === 'payout'" />
+                    <TransferTab v-else-if="activeSubTab === 'transfer'" />
                 </div>
             </div>
 
@@ -66,12 +67,14 @@ import {
     Pill,
     User,
     Banknote,
+    ArrowDownUp,
 } from "lucide-vue-next";
 import PttypeTab from "@/components/settings/PttypeTab.vue";
 import ProcedureTab from "@/components/settings/ProcedureTab.vue";
 import DrugTab from "@/components/settings/DrugTab.vue";
 import ProviderTab from "@/components/settings/ProviderTab.vue";
 import PayoutTab from "@/components/settings/PayoutTab.vue";
+import TransferTab from "@/components/settings/TransferTab.vue";
 
 defineEmits<{ close: [] }>();
 
@@ -82,5 +85,6 @@ const tabs = [
     { key: "drug", label: "ยาสมุนไพร", icon: Pill },
     { key: "provider", label: "พนักงาน", icon: User },
     { key: "payout", label: "ค่าตอบแทน", icon: Banknote },
+    { key: "transfer", label: "นำเข้า/ส่งออก", icon: ArrowDownUp },
 ];
 </script>

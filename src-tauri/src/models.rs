@@ -69,6 +69,117 @@ pub struct PayoutOption {
     pub label: String,
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Settings import / export (JSON)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// ชุดการตั้งค่าระบบสำหรับนำเข้า/ส่งออกเป็นไฟล์ JSON
+///
+/// โครงสร้างนี้รองรับทั้งไฟล์ที่โปรแกรมสร้างเอง (มี app/version) และไฟล์
+/// `default_config.json` เดิมของโปรเจกต์ (มีเฉพาะ array ของการตั้งค่า)
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SettingsBundle {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<u32>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub exported_at: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub app_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosxp_connection: Option<HosxpConnectionExport>,
+    #[serde(default)]
+    pub pttypes: Vec<PttypeExport>,
+    #[serde(default)]
+    pub procedures: Vec<ProcedureExport>,
+    #[serde(default)]
+    pub drugs: Vec<DrugExport>,
+    #[serde(default)]
+    pub providers: Vec<ProviderExport>,
+    #[serde(default)]
+    pub payout_options: Vec<PayoutExport>,
+}
+
+/// การตั้งค่าการเชื่อมต่อ HOSxP ที่ถูกส่งออก (ไม่มี id)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HosxpConnectionExport {
+    pub host: String,
+    #[serde(default = "default_mysql_port")]
+    pub port: u16,
+    #[serde(default)]
+    pub database_name: String,
+    #[serde(default)]
+    pub username: String,
+    /// ไม่มีฟิลด์นี้เมื่อผู้ใช้เลือกไม่ส่งออกรหัสผ่าน
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+}
+
+fn default_mysql_port() -> u16 {
+    3306
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PttypeExport {
+    pub pttype: String,
+    pub name: String,
+    pub pcode: String,
+    pub hipdata_code: String,
+    pub short_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProcedureExport {
+    pub icode: String,
+    pub name: String,
+    pub short_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DrugExport {
+    pub icode: String,
+    pub name: String,
+    pub short_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProviderExport {
+    pub health_med_provider_id: i64,
+    pub full_name: String,
+    pub short_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PayoutExport {
+    pub amount: f64,
+    pub label: String,
+}
+
+/// สรุปผลการส่งออกการตั้งค่า
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportSummary {
+    pub path: String,
+    pub pttypes: usize,
+    pub procedures: usize,
+    pub drugs: usize,
+    pub providers: usize,
+    pub payout_options: usize,
+    pub connection_included: bool,
+    pub password_included: bool,
+}
+
+/// สรุปผลการนำเข้าการตั้งค่า
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ImportSummary {
+    pub pttypes: usize,
+    pub procedures: usize,
+    pub drugs: usize,
+    pub providers: usize,
+    pub payout_options: usize,
+    pub connection_imported: bool,
+}
+
 /// ข้อมูลผู้ป่วยจาก HOSxP
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PatientRow {
